@@ -1518,7 +1518,12 @@
         }
 
         function pushGameStateToCloud(isMove = false, isBotMove = false) {
-            if (!db || myRole === 'spectator' || myRole === 'local') return;
+            if (!db || myRole === 'spectator' || myRole === 'local') {
+                if (isMove) {
+                    console.warn('Langkah tidak dikirim ke Firebase karena role:', myRole);
+                }
+                return;
+            }
             const statePayload = {
                 board: JSON.stringify(board),
                 turn,
@@ -2436,6 +2441,8 @@
                 isFlipped = myRole === 'b';
                 setRoleBadge(myRole);
                 syncMyPresence();
+
+                onValue(presenceRef, (snapshot) => renderOnlineList(snapshot.val()));
             } else {
                 isFlipped = !isFlipped;
                 if (chatMessages) chatMessages.innerHTML = '<div class="text-center text-neutral-500 py-4">Belum ada pesan.</div>';
