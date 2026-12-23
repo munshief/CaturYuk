@@ -218,17 +218,17 @@
 
         #chat-toast {
             position: fixed;
-            right: 1rem;
-            bottom: 1rem;
+            top: 0.75rem;
+            left: 50%;
             z-index: 60;
-            transform: translateX(120%);
+            transform: translate(-50%, -140%);
             opacity: 0;
             pointer-events: none;
             transition: transform 0.25s cubic-bezier(0.22, 1, 0.36, 1), opacity 0.25s ease;
             backdrop-filter: blur(10px);
         }
 
-        /* Notch & Floating Panels */
+        /* Notch & Floating Panels (Selalu Terlihat) */
         .notch-dock {
             position: fixed;
             right: 0;
@@ -241,22 +241,34 @@
             border-right: none;
             border-radius: 12px 0 0 12px;
             box-shadow: -8px 0 30px rgba(0, 0, 0, 0.6);
-            transition: transform 0.25s cubic-bezier(0.22, 1, 0.36, 1);
         }
 
-        .notch-dock.collapsed {
-            transform: translate(calc(100% - 18px), -50%);
-        }
-
-        .notch-dock.collapsed #notch-menu-items {
-            width: 0;
-            padding: 0;
-            overflow: hidden;
-            opacity: 0;
-            pointer-events: none;
+        @media (max-width: 640px) {
+            body {
+                padding-bottom: 4.75rem;
+            }
+            .notch-dock {
+                right: auto;
+                top: auto;
+                bottom: 0.75rem;
+                left: 50%;
+                transform: translateX(-50%);
+                border-right: 1px solid rgba(255, 255, 255, 0.22);
+                border-radius: 16px;
+                box-shadow: 0 10px 30px rgba(0, 0, 0, 0.65);
+            }
+            #notch-menu-items {
+                flex-direction: row !important;
+                gap: 0.45rem !important;
+                padding: 0.25rem 0.45rem !important;
+            }
+            #notch-menu-items .btn-elegant {
+                width: 2.35rem;
+                height: 2.35rem;
+            }
         }
         #chat-toast.show {
-            transform: translateX(0);
+            transform: translate(-50%, 0);
             opacity: 1;
             pointer-events: auto;
         }
@@ -346,13 +358,13 @@
     </div>
 
     <div class="w-full h-full flex flex-col items-center justify-center gap-2">
-        <!-- Header Bersih dengan Ikon Giliran, Nama & Badge Peran -->
+        <!-- Header Bersih dengan Ikon Giliran & Nama -->
         <header class="game-bar flex items-center justify-between px-1 gap-2">
             <div class="flex items-center gap-2 min-w-0">
                 <h1 class="text-2xl sm:text-3xl font-bold tracking-wide text-white shrink-0">
                     Catur <span class="text-neutral-400">Yuk!</span>
                 </h1>
-                <span id="role-badge" class="text-[10px] uppercase tracking-wider px-2 py-0.5 rounded-full bg-white/10 border border-white/20 text-neutral-300 shrink-0">Menghubungkan...</span>
+                <span id="role-badge" class="hidden text-[10px] uppercase tracking-wider px-2 py-0.5 rounded-full bg-white/10 border border-white/20 text-neutral-300 shrink-0"></span>
             </div>
 
             <div class="flex items-center gap-2">
@@ -400,12 +412,9 @@
     <!-- Ghost Bidak untuk Drag & Drop -->
     <div id="drag-ghost"></div>
 
-    <!-- Notch Menu Floating (Sisi Kanan) -->
-    <div id="notch-dock" class="notch-dock flex items-center py-1.5 pl-0 pr-0.5 gap-0.5">
-        <button id="btn-toggle-notch" title="Sembunyikan/Tampilkan Menu" class="w-[18px] h-10 flex items-center justify-center text-neutral-300 hover:text-white text-base font-bold leading-none select-none shrink-0">
-            <span id="notch-arrow">›</span>
-        </button>
-        <div id="notch-menu-items" class="flex flex-col gap-2 pr-1 transition-all duration-200">
+    <!-- Notch Menu Floating (Selalu Terlihat: Kanan di Laptop, Bawah di HP) -->
+    <div id="notch-dock" class="notch-dock flex items-center py-1.5 px-1">
+        <div id="notch-menu-items" class="flex flex-col gap-2">
             <button id="btn-toggle-players" title="Pemain & Penonton Online" class="btn-elegant w-10 h-10 rounded-xl flex items-center justify-center text-base relative">
                 👥
                 <span id="online-count-badge" class="absolute -top-1 -right-1 min-w-[16px] h-4 px-1 rounded-full bg-emerald-600 text-[10px] font-bold text-white flex items-center justify-center">1</span>
@@ -740,10 +749,13 @@
         function setRoleBadge(role) {
             const el = document.getElementById('role-badge');
             if (!el) return;
-            if (role === 'w') { el.textContent = 'Putih'; el.className = 'text-[10px] uppercase tracking-wider px-2 py-0.5 rounded-full bg-white text-black font-semibold shrink-0'; }
-            else if (role === 'b') { el.textContent = 'Hitam'; el.className = 'text-[10px] uppercase tracking-wider px-2 py-0.5 rounded-full bg-neutral-900 border border-white/40 text-white font-semibold shrink-0'; }
-            else if (role === 'spectator') { el.textContent = 'Penonton'; el.className = 'text-[10px] uppercase tracking-wider px-2 py-0.5 rounded-full bg-amber-500/20 border border-amber-400/40 text-amber-300 font-semibold shrink-0'; }
-            else { el.textContent = 'Lokal'; el.className = 'text-[10px] uppercase tracking-wider px-2 py-0.5 rounded-full bg-white/10 border border-white/20 text-neutral-300 shrink-0'; }
+            if (role === 'spectator') {
+                el.textContent = 'Penonton';
+                el.className = 'text-[10px] uppercase tracking-wider px-2 py-0.5 rounded-full bg-amber-500/20 border border-amber-400/40 text-amber-300 font-semibold shrink-0';
+            } else {
+                el.textContent = '';
+                el.className = 'hidden';
+            }
         }
 
         function updateMyNameUI() {
@@ -1808,8 +1820,6 @@
         document.getElementById('btn-spec-list').addEventListener('click', () => {
             spectatorModal.classList.add('hidden');
             spectatorModal.classList.remove('flex');
-            notchDock.classList.remove('collapsed');
-            notchArrow.textContent = '›';
             if (!panelPlayers.classList.contains('open')) togglePanel(panelPlayers);
         });
 
@@ -1856,11 +1866,19 @@
                     </div>
                 `;
                 if (!isMe && db) {
-                    const btn = document.createElement('button');
-                    btn.className = 'btn-elegant px-2.5 py-1 rounded-lg text-[10px] font-semibold shrink-0';
-                    btn.textContent = 'Undang';
-                    btn.addEventListener('click', () => sendMatchInvite(u));
-                    row.appendChild(btn);
+                    const isMyCurrentOpponent = (myRole === 'w' && u.role === 'b') || (myRole === 'b' && u.role === 'w');
+                    if (isMyCurrentOpponent) {
+                        const tag = document.createElement('span');
+                        tag.className = 'text-[9px] uppercase tracking-wider px-2 py-0.5 rounded-full bg-amber-500/15 border border-amber-400/35 text-amber-200 shrink-0';
+                        tag.textContent = 'Lawan Anda';
+                        row.appendChild(tag);
+                    } else {
+                        const btn = document.createElement('button');
+                        btn.className = 'btn-elegant px-2.5 py-1 rounded-lg text-[10px] font-semibold shrink-0';
+                        btn.textContent = 'Undang';
+                        btn.addEventListener('click', () => sendMatchInvite(u));
+                        row.appendChild(btn);
+                    }
                 }
                 listEl.appendChild(row);
             });
@@ -1948,24 +1966,12 @@
 
         // Live Chat & Notifikasi Toast
         const notchDock = document.getElementById('notch-dock');
-        const notchArrow = document.getElementById('notch-arrow');
         const panelPlayers = document.getElementById('panel-players');
         const panelHistory = document.getElementById('panel-history');
         const panelChat = document.getElementById('panel-chat');
         const panelTimer = document.getElementById('panel-timer');
         const chatBadge = document.getElementById('chat-badge');
         let unreadCount = 0;
-
-        document.getElementById('btn-toggle-notch')?.addEventListener('click', () => {
-            const isCollapsed = notchDock.classList.toggle('collapsed');
-            notchArrow.textContent = isCollapsed ? '‹' : '›';
-        });
-
-        // Di layar HP, lipat notch secara default agar tidak menutupi papan catur
-        if (window.innerWidth <= 640 && notchDock && notchArrow) {
-            notchDock.classList.add('collapsed');
-            notchArrow.textContent = '‹';
-        }
 
         const chatForm = document.getElementById('chat-form');
         const chatInput = document.getElementById('chat-input');
@@ -1986,8 +1992,6 @@
 
         chatToast.addEventListener('click', () => {
             chatToast.classList.remove('show');
-            notchDock.classList.remove('collapsed');
-            notchArrow.textContent = '›';
             if (!panelChat.classList.contains('open')) togglePanel(panelChat);
         });
 
