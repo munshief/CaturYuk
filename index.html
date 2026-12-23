@@ -991,7 +991,7 @@
                 const pick = bestMoves[Math.floor(Math.random() * bestMoves.length)];
                 const p = board[pick.fromR][pick.fromC];
                 const promo = p && p.type === 'p' && (pick.move.r === 0 || pick.move.r === 7) ? 'q' : null;
-                executeMove(pick.fromR, pick.fromC, pick.move, promo);
+                executeMove(pick.fromR, pick.fromC, pick.move, promo, true);
             }, 500);
         }
         let myName = localStorage.getItem('catur_yuk_name') || '';
@@ -1625,12 +1625,6 @@
             if (currentSq) currentSq.classList.add('dragging');
         }
 
-        function pushGameStateToCloud(isMove = false) {
-            if (!db || myRole === 'spectator' || myRole === 'local') return;
-            const expectedTurn = turn === 'w' ? 'b' : 'w';
-            if (isMove && myRole !== expectedTurn) {
-                console.warn('Sinkronisasi langkah dibatalkan: bukan giliran pemain ini.');
-                return;
         function pushGameStateToCloud(isMove = false, isBotMove = false) {
             if (!db || myRole === 'spectator' || myRole === 'local') return;
             const expectedTurn = turn === 'w' ? 'b' : 'w';
@@ -1654,7 +1648,10 @@
                 timerStarted,
                 lastTimerSync: Date.now()
             };
-            update(roomRef, statePayload).catch(err => console.error('Sync gagal:', err));
+            update(roomRef, statePayload).catch(err => {
+                console.error('Sync gagal:', err);
+                showChatToast('Koneksi bermasalah', 'Gagal mengirim langkah ke server.');
+            });
         }
 
         function executeMove(fromR, fromC, moveObj, promotionType = null, isBotMove = false) {
@@ -1779,12 +1776,11 @@
             const clickedMove = legalMoves.find(m => m.r === r && m.c === c);
             if (selectedSq && clickedMove) {
                 const p = board[selectedSq.r][selectedSq.c];
-                const pick = bestMoves[Math.floor(Math.random() * bestMoves.length)];
-                const p = board[pick.fromR][pick.fromC];
-                const promo = p && p.type === 'p' && (pick.move.r === 0 || pick.move.r === 7) ? 'q' : null;
-                executeMove(pick.fromR, pick.fromC, pick.move, promo, true);
-            }, 500);
-        }
+                if (!canMoveColor(p.color)) return;
+                if (p.type === 'p' && (r === 0 || r === 7)) {
+                    openPromotionModal(selectedSq.r, selectedSq.c, clickedMove, p.color);
+                    return;
+                }
                 executeMove(selectedSq.r, selectedSq.c, clickedMove);
                 return;
             }
