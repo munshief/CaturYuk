@@ -691,8 +691,9 @@
     </div>
 
     <script type="module">
-        import { initializeApp } from "https://www.gstatic.com/firebasejs/10.12.2/firebase-app.js";
-        import { getDatabase, ref, set, get, update, remove, push, onValue, onDisconnect } from "https://www.gstatic.com/firebasejs/10.12.2/firebase-database.js";
+        // Firebase dimuat secara dinamis. Jika CDN tidak tersedia, permainan lokal tetap berjalan.
+        let initializeApp, getApps, getApp;
+        let getDatabase, ref, set, get, update, remove, push, onValue, onDisconnect, runTransaction;
 
         // Konfigurasi Firebase Real-Time
         const firebaseConfig = {
@@ -716,11 +717,11 @@
         let resetRequestRef = null;
         let voiceRef = null;
         let myRole = 'local'; // 'w' | 'b' | 'spectator' | 'local'
-        const myPlayerId = localStorage.getItem('catur_yuk_uid') || (() => {
-            const id = 'u-' + Math.random().toString(36).slice(2, 10);
-            localStorage.setItem('catur_yuk_uid', id);
-            return id;
-        })();
+        let myPlayerId = localStorage.getItem('catur_yuk_uid');
+        if (!myPlayerId) {
+            myPlayerId = 'player-' + (window.crypto?.randomUUID ? crypto.randomUUID() : Math.random().toString(36).slice(2) + Date.now().toString(36));
+            try { localStorage.setItem('catur_yuk_uid', myPlayerId); } catch (_) {}
+        }
 
         // State & Referensi DOM Live Suara (WebRTC) dan Chat
         const btnVoiceCall = document.getElementById('btn-voice-call');
@@ -809,6 +810,8 @@
         let toastTimeout = null;
         let latestOnlineUsers = [];
         let activeInvite = null;
+        const receivedIceCandidateKeys = new Set();
+        const pendingRemoteIceCandidates = [];
 
         function showChatToast(sender, text) {
             if (!chatToast || !toastSender || !toastText) return;
@@ -1052,7 +1055,7 @@
             const val = nameInput.value.trim();
             if (!val) return;
             const wasEmpty = !myName;
-            myName = val.slice(0, 20);
+            myName = val.replace(/[\u0000-\u001f\u007f]/g, '').slice(0, 20);
             localStorage.setItem('catur_yuk_name', myName);
             updateMyNameUI();
             closeNameModal();
@@ -1276,7 +1279,7 @@
                 for (const dc of [-1, 1]) {
                     const nr = r + dir, nc = c + dc;
                     if (nr >= 0 && nr < 8 && nc >= 0 && nc < 8) {
-                        if (b[nr][nc] && b[nr][nc].color === opp) {
+                        if (b[nr][nc] && b[nr][nc].color === opp && b[nr][nc].type !== 'k') {
                             moves.push({ r: nr, c: nc });
                         } else if (enPassantTarget && enPassantTarget.r === nr && enPassantTarget.c === nc) {
                             moves.push({ r: nr, c: nc, isEnPassant: true });
@@ -1286,7 +1289,7 @@
             } else if (p.type === 'n') {
                 for (const [dr, dc] of [[-2,-1],[-2,1],[-1,-2],[-1,2],[1,-2],[1,2],[2,-1],[2,1]]) {
                     const nr = r + dr, nc = c + dc;
-                    if (nr >= 0 && nr < 8 && nc >= 0 && nc < 8 && b[nr][nc]?.color !== p.color) {
+                    if (nr >= 0 && nr < 8 && nc >= 0 && nc < 8 && b[nr][nc]?.color !== p.color && b[nr][nc]?.type !== 'k') {
                         moves.push({ r: nr, c: nc });
                     }
                 }
@@ -1299,7 +1302,7 @@
                     while (nr >= 0 && nr < 8 && nc >= 0 && nc < 8) {
                         if (!b[nr][nc]) moves.push({ r: nr, c: nc });
                         else {
-                            if (b[nr][nc].color === opp) moves.push({ r: nr, c: nc });
+                            if (b[nr][nc].color === opp && b[nr][nc].type !== 'k') moves.push({ r: nr, c: nc });
                             break;
                         }
                         nr += dr; nc += dc;
@@ -1319,10 +1322,10 @@
                 if (r === homeRow && c === 4 && !isSquareAttacked(b, r, c, opp)) {
                     const canK = p.color === 'w' ? castling.wK : castling.bK;
                     const canQ = p.color === 'w' ? castling.wQ : castling.bQ;
-                    if (canK && !b[homeRow][5] && !b[homeRow][6] && !isSquareAttacked(b, homeRow, 5, opp) && !isSquareAttacked(b, homeRow, 6, opp)) {
+                    if (canK && b[homeRow][7]?.type === 'r' && b[homeRow][7]?.color === p.color && !b[homeRow][5] && !b[homeRow][6] && !isSquareAttacked(b, homeRow, 5, opp) && !isSquareAttacked(b, homeRow, 6, opp)) {
                         moves.push({ r: homeRow, c: 6, isCastle: 'K' });
                     }
-                    if (canQ && !b[homeRow][3] && !b[homeRow][2] && !b[homeRow][1] && !isSquareAttacked(b, homeRow, 3, opp) && !isSquareAttacked(b, homeRow, 2, opp)) {
+                    if (canQ && b[homeRow][0]?.type === 'r' && b[homeRow][0]?.color === p.color && !b[homeRow][3] && !b[homeRow][2] && !b[homeRow][1] && !isSquareAttacked(b, homeRow, 3, opp) && !isSquareAttacked(b, homeRow, 2, opp)) {
                         moves.push({ r: homeRow, c: 2, isCastle: 'Q' });
                     }
                 }
@@ -1335,6 +1338,8 @@
             if (!p) return [];
             const pseudo = getPseudoLegalMoves(board, r, c);
             return pseudo.filter(m => {
+                if (board[m.r]?.[m.c]?.type === 'k') return false;
+                if (m.isEnPassant && (!board[r]?.[m.c] || board[r][m.c].type !== 'p' || board[r][m.c].color === p.color)) return false;
                 const sim = cloneBoard(board);
                 if (m.isEnPassant) sim[r][m.c] = null;
                 sim[m.r][m.c] = sim[r][c];
@@ -1545,9 +1550,10 @@
                 for (let i = 0; i < history.length; i += 2) {
                     const row = document.createElement('div');
                     row.className = 'flex items-center gap-2 py-0.5 px-1 rounded hover:bg-white/5';
-                    const wMove = history[i]?.notation || '';
-                    const bMove = history[i + 1]?.notation || '';
-                    row.innerHTML = `<span class="text-neutral-500 w-6">${Math.floor(i / 2) + 1}.</span><span class="flex-1 text-white">${wMove}</span><span class="flex-1 text-neutral-300">${bMove}</span>`;
+                    const number = document.createElement('span'); number.className = 'text-neutral-500 w-6'; number.textContent = `${Math.floor(i / 2) + 1}.`;
+                    const whiteMove = document.createElement('span'); whiteMove.className = 'flex-1 text-white'; whiteMove.textContent = String(history[i]?.notation || '').slice(0, 16);
+                    const blackMove = document.createElement('span'); blackMove.className = 'flex-1 text-neutral-300'; blackMove.textContent = String(history[i + 1]?.notation || '').slice(0, 16);
+                    row.append(number, whiteMove, blackMove);
                     histEl.appendChild(row);
                 }
                 histEl.scrollTop = histEl.scrollHeight;
@@ -1575,8 +1581,8 @@
                 const match = legalMoves.find(m => m.r === toR && m.c === toC);
                 if (match) {
                     const p = board[fromR][fromC];
-                    const promo = p && p.type === 'p' && (toR === 0 || toR === 7) ? 'q' : null;
-                    executeMove(fromR, fromC, match, promo);
+                    if (p && p.type === 'p' && (toR === 0 || toR === 7)) openPromotionModal(fromR, fromC, match, p.color);
+                    else executeMove(fromR, fromC, match);
                     return;
                 }
             }
@@ -1584,7 +1590,10 @@
         });
 
         function openPromotionModal(fromR, fromC, moveObj, color) {
-            executeMove(fromR, fromC, moveObj, 'q');
+            const choice = window.prompt('Promosikan pion menjadi: Ratu (q), Benteng (r), Gajah (b), atau Kuda (n).', 'q');
+            const normalized = String(choice || 'q').trim().toLowerCase();
+            const promotion = ['q', 'r', 'b', 'n'].includes(normalized) ? normalized : 'q';
+            executeMove(fromR, fromC, moveObj, promotion);
         }
 
         function canMoveColor(color) {
@@ -1616,8 +1625,13 @@
             if (currentSq) currentSq.classList.add('dragging');
         }
 
-        function pushGameStateToCloud() {
+        function pushGameStateToCloud(isMove = false) {
             if (!db || myRole === 'spectator' || myRole === 'local') return;
+            const expectedTurn = turn === 'w' ? 'b' : 'w';
+            if (isMove && myRole !== expectedTurn) {
+                console.warn('Sinkronisasi langkah dibatalkan: bukan giliran pemain ini.');
+                return;
+            }
             const statePayload = {
                 board: JSON.stringify(board),
                 turn,
@@ -1634,10 +1648,20 @@
                 timerStarted,
                 lastTimerSync: Date.now()
             };
-            update(roomRef, statePayload).catch(err => console.error('Sync gagal:', err));
+            runTransaction(roomRef, current => {
+                const existing = current || {};
+                if (isMove && existing.board && existing.turn !== expectedTurn) return;
+                return { ...existing, ...statePayload };
+            }).then(result => {
+                if (isMove && !result.committed) showChatToast('Langkah tidak tersinkron', 'Posisi di server sudah berubah. Muat ulang meja untuk menyamakan permainan.');
+            }).catch(err => console.error('Sync gagal:', err));
         }
 
         function executeMove(fromR, fromC, moveObj, promotionType = null) {
+            const movingPiece = board?.[fromR]?.[fromC];
+            if (!movingPiece || movingPiece.color !== turn || !moveObj || board?.[moveObj.r]?.[moveObj.c]?.type === 'k') return;
+            if (!getLegalMoves(fromR, fromC).some(m => m.r === moveObj.r && m.c === moveObj.c && Boolean(m.isCastle) === Boolean(moveObj.isCastle) && Boolean(m.isEnPassant) === Boolean(moveObj.isEnPassant))) return;
+            if (movingPiece.type === 'p' && (moveObj.r === 0 || moveObj.r === 7) && !['q','r','b','n'].includes(promotionType)) promotionType = 'q';
             if (!timerStarted) {
                 timerStarted = true;
                 lastTimerSync = Date.now();
@@ -1659,6 +1683,12 @@
             if (targetPiece) {
                 if (!Array.isArray(captured[piece.color])) captured[piece.color] = [];
                 captured[piece.color].push(targetPiece.type);
+                if (targetPiece.type === 'r') {
+                    if (moveObj.r === 7 && moveObj.c === 0) castling.wQ = false;
+                    if (moveObj.r === 7 && moveObj.c === 7) castling.wK = false;
+                    if (moveObj.r === 0 && moveObj.c === 0) castling.bQ = false;
+                    if (moveObj.r === 0 && moveObj.c === 7) castling.bK = false;
+                }
             } else if (moveObj.isEnPassant) {
                 const epPiece = board[fromR][moveObj.c];
                 if (!Array.isArray(captured[piece.color])) captured[piece.color] = [];
@@ -1739,7 +1769,7 @@
                 }
                 showGameOverModal(gameResult, 1800);
             }
-            pushGameStateToCloud();
+            pushGameStateToCloud(true);
             scheduleBotMove();
         }
 
@@ -1877,15 +1907,11 @@
         async function swapSidesAndRestart() {
             if (db && (myRole === 'w' || myRole === 'b')) {
                 const playersRef = ref(db, `rooms/${roomId}/players`);
-                const snap = await get(playersRef);
-                const players = snap.val() || {};
-                const oldWhite = players.white || null;
-                const oldBlack = players.black || null;
-
-                // Tukar posisi pemain Putih <-> Hitam di database
-                await set(playersRef, {
-                    white: oldBlack,
-                    black: oldWhite
+                // Tukar kursi secara atomik agar dua klien tidak saling menimpa.
+                await runTransaction(playersRef, current => {
+                    const players = current || {};
+                    if (players.white !== myPlayerId && players.black !== myPlayerId) return;
+                    return { white: players.black || null, black: players.white || null };
                 });
 
                 // Hapus seluruh riwayat chat sebelumnya saat sesi baru dimulai
@@ -1961,24 +1987,27 @@
                 });
                 const roomsListEl = document.getElementById('active-rooms-list');
                 if (roomsListEl) {
-                    roomsListEl.innerHTML = `
-                        <div class="flex items-center justify-between gap-2 p-2 rounded-xl border bg-white/10 border-white/30">
-                            <div class="min-w-0">
-                                <div class="font-medium text-white truncate text-[11px]">${myName || 'Anda'} vs ${isBotEnabled ? 'Bot (AI)' : 'Lokal'}</div>
-                                <div class="text-[9px] text-neutral-400 truncate mt-0.5">${roomId} • Mode Lokal</div>
-                            </div>
-                            <span class="text-[9px] uppercase tracking-wider px-2 py-0.5 rounded-full bg-emerald-500/20 border border-emerald-400/40 text-emerald-300 shrink-0">Di Sini</span>
-                        </div>
-                        <div class="text-[10px] text-amber-300/80 text-center pt-1 leading-snug">
-                            Isi <code>firebaseConfig</code> untuk mengaktifkan online & multi-meja.
-                        </div>
-                    `;
+                    roomsListEl.replaceChildren();
+                    const row = document.createElement('div'); row.className = 'flex items-center justify-between gap-2 p-2 rounded-xl border bg-white/10 border-white/30';
+                    const info = document.createElement('div'); info.className = 'min-w-0';
+                    const title = document.createElement('div'); title.className = 'font-medium text-white truncate text-[11px]'; title.textContent = `${myName || 'Anda'} vs ${isBotEnabled ? 'Bot (AI)' : 'Lokal'}`;
+                    const sub = document.createElement('div'); sub.className = 'text-[9px] text-neutral-400 truncate mt-0.5'; sub.textContent = `${roomId} • Mode Lokal`;
+                    info.append(title, sub); row.appendChild(info);
+                    const tag = document.createElement('span'); tag.className = 'text-[9px] uppercase tracking-wider px-2 py-0.5 rounded-full bg-emerald-500/20 border border-emerald-400/40 text-emerald-300 shrink-0'; tag.textContent = 'Di Sini'; row.appendChild(tag);
+                    const hint = document.createElement('div'); hint.className = 'text-[10px] text-amber-300/80 text-center pt-1 leading-snug'; hint.textContent = 'Isi firebaseConfig untuk mengaktifkan online & multi-meja.';
+                    roomsListEl.append(row, hint);
                 }
                 initGame();
                 return;
             }
             try {
-                const app = initializeApp(firebaseConfig);
+                // Tidak menggunakan Firebase Authentication. Pengguna cukup memasukkan nama.
+                // UID lokal hanya untuk membedakan sesi/perangkat di Realtime Database.
+                const appModule = await import("https://www.gstatic.com/firebasejs/10.12.2/firebase-app.js");
+                const dbModule = await import("https://www.gstatic.com/firebasejs/10.12.2/firebase-database.js");
+                ({ initializeApp, getApps, getApp } = appModule);
+                ({ getDatabase, ref, set, get, update, remove, push, onValue, onDisconnect, runTransaction } = dbModule);
+                const app = getApps().length ? getApp() : initializeApp(firebaseConfig);
                 db = getDatabase(app);
                 roomRef = ref(db, `rooms/${roomId}`);
                 chatRef = ref(db, `rooms/${roomId}/chats`);
@@ -2021,28 +2050,38 @@
                     }
                     // Tambahkan ICE candidate dari lawan
                     if (peerConnection && vData.candidates) {
-                        Object.entries(vData.candidates).forEach(([uid, cands]) => {
-                            if (uid === myPlayerId || !cands) return;
-                            Object.values(cands).forEach(cand => {
-                                peerConnection.addIceCandidate(new RTCIceCandidate(cand)).catch(() => {});
-                            });
-                        });
+                        for (const [uid, cands] of Object.entries(vData.candidates)) {
+                            if (uid === myPlayerId || !cands) continue;
+                            for (const [candidateKey, cand] of Object.entries(cands)) {
+                                const uniqueKey = `${uid}:${candidateKey}`;
+                                if (receivedIceCandidateKeys.has(uniqueKey)) continue;
+                                receivedIceCandidateKeys.add(uniqueKey);
+                                if (!peerConnection.remoteDescription) pendingRemoteIceCandidates.push(cand);
+                                else await peerConnection.addIceCandidate(new RTCIceCandidate(cand)).catch(err => console.warn('ICE candidate ditolak:', err));
+                            }
+                        }
+                        if (peerConnection.remoteDescription && pendingRemoteIceCandidates.length) {
+                            const queued = pendingRemoteIceCandidates.splice(0);
+                            for (const cand of queued) await peerConnection.addIceCandidate(new RTCIceCandidate(cand)).catch(err => console.warn('ICE antrean gagal:', err));
+                        }
                     }
                 });
 
                 const playersRef = ref(db, `rooms/${roomId}/players`);
-                const snap = await get(playersRef);
-                const players = snap.val() || {};
-
-                if (!players.white || players.white === myPlayerId) {
+                const seatResult = await runTransaction(playersRef, current => {
+                    const players = current || {};
+                    if (!players.white || players.white === myPlayerId) { players.white = myPlayerId; return players; }
+                    if (!players.black || players.black === myPlayerId) { players.black = myPlayerId; return players; }
+                    return;
+                });
+                const players = seatResult.snapshot.val() || {};
+                if (seatResult.committed && players.white === myPlayerId) {
                     myRole = 'w';
-                    await set(ref(db, `rooms/${roomId}/players/white`), myPlayerId);
-                    onDisconnect(ref(db, `rooms/${roomId}/players/white`)).remove();
+                    await onDisconnect(ref(db, `rooms/${roomId}/players/white`)).remove();
                     isFlipped = false;
-                } else if (!players.black || players.black === myPlayerId) {
+                } else if (seatResult.committed && players.black === myPlayerId) {
                     myRole = 'b';
-                    await set(ref(db, `rooms/${roomId}/players/black`), myPlayerId);
-                    onDisconnect(ref(db, `rooms/${roomId}/players/black`)).remove();
+                    await onDisconnect(ref(db, `rooms/${roomId}/players/black`)).remove();
                     isFlipped = true;
                 } else {
                     myRole = 'spectator';
@@ -2206,10 +2245,13 @@
                         const isMe = msg.uid === myPlayerId;
                         const div = document.createElement('div');
                         div.className = `flex flex-col ${isMe ? 'items-end' : 'items-start'}`;
-                        div.innerHTML = `
-                            <span class="text-[9px] text-neutral-400 px-1">${msg.name || 'Tamu'}</span>
-                            <div class="px-2.5 py-1.5 rounded-xl text-xs max-w-[85%] break-words ${isMe ? 'bg-white/20 text-white' : 'bg-white/10 text-neutral-200'}">${msg.text || ''}</div>
-                        `;
+                        const sender = document.createElement('span');
+                        sender.className = 'text-[9px] text-neutral-400 px-1';
+                        sender.textContent = String(msg.name || 'Tamu').slice(0, 40);
+                        const bubble = document.createElement('div');
+                        bubble.className = `px-2.5 py-1.5 rounded-xl text-xs max-w-[85%] break-words ${isMe ? 'bg-white/20 text-white' : 'bg-white/10 text-neutral-200'}`;
+                        bubble.textContent = String(msg.text || '').slice(0, 1000);
+                        div.append(sender, bubble);
                         chatMessages.appendChild(div);
                     });
                     chatMessages.scrollTop = chatMessages.scrollHeight;
@@ -2228,7 +2270,9 @@
             } catch (err) {
                 console.error('Firebase init error:', err);
                 setRoleBadge('local');
+                myRole = 'local';
                 initGame();
+                showChatToast('Mode Online Tidak Tersedia', 'Firebase Realtime Database tidak dapat dimuat atau akses database ditolak. Login tetap cukup dengan nama; Anda masih dapat bermain lokal.');
             }
         }
 
@@ -2310,17 +2354,15 @@
             if (!text) return;
             input.value = '';
             if (db && chatRef) {
-                push(chatRef, {
-                    uid: myPlayerId,
-                    name: myName || 'Tamu',
-                    text,
-                    ts: Date.now()
-                }).catch(() => {});
+                push(chatRef, { uid: myPlayerId, name: myName || 'Tamu', text: text.slice(0, 1000), ts: Date.now() }).catch(err => showChatToast('Chat gagal', err.message || 'Periksa koneksi.'));
+                get(chatRef).then(s => { const entries = Object.entries(s.val() || {}).sort((a,b) => (a[1].ts||0)-(b[1].ts||0)); if (entries.length > 100) return Promise.all(entries.slice(0, entries.length-100).map(([k]) => remove(ref(db, `rooms/${roomId}/chats/${k}`)))); }).catch(() => {});
             } else {
                 const div = document.createElement('div');
                 div.className = 'flex flex-col items-end';
-                div.innerHTML = `<span class="text-[9px] text-neutral-400 px-1">${myName || 'Anda'}</span><div class="px-2.5 py-1.5 rounded-xl text-xs max-w-[85%] break-words bg-white/20 text-white">${text}</div>`;
-                if (chatMessages.textContent.includes('Belum ada pesan.')) chatMessages.innerHTML = '';
+                const sender = document.createElement('span'); sender.className = 'text-[9px] text-neutral-400 px-1'; sender.textContent = myName || 'Anda';
+                const bubble = document.createElement('div'); bubble.className = 'px-2.5 py-1.5 rounded-xl text-xs max-w-[85%] break-words bg-white/20 text-white'; bubble.textContent = text.slice(0, 1000);
+                div.append(sender, bubble);
+                if (chatMessages.textContent.includes('Belum ada pesan.')) chatMessages.replaceChildren();
                 chatMessages.appendChild(div);
                 chatMessages.scrollTop = chatMessages.scrollHeight;
             }
@@ -2397,13 +2439,11 @@
                 const roleLabel = u.role === 'w' ? 'Putih' : u.role === 'b' ? 'Hitam' : 'Penonton';
                 const row = document.createElement('div');
                 row.className = 'flex items-center justify-between gap-2 p-2 rounded-xl bg-white/5 border border-white/10';
-                row.innerHTML = `
-                    <div class="min-w-0">
-                        <div class="font-medium text-white truncate">${u.name || 'Tamu'} ${isMe ? '<span class="text-[10px] text-neutral-400">(Anda)</span>' : ''}</div>
-                        <div class="text-[10px] text-neutral-400">${roleLabel}</div>
-                    </div>
-                    ${!isMe && db ? `<button data-invite="${u.uid}" class="btn-elegant px-2 py-1 rounded-lg text-[10px] font-semibold shrink-0">Undang</button>` : ''}
-                `;
+                const info = document.createElement('div'); info.className = 'min-w-0';
+                const nameEl = document.createElement('div'); nameEl.className = 'font-medium text-white truncate'; nameEl.textContent = `${String(u.name || 'Tamu').slice(0,40)}${isMe ? ' (Anda)' : ''}`;
+                const roleEl = document.createElement('div'); roleEl.className = 'text-[10px] text-neutral-400'; roleEl.textContent = roleLabel;
+                info.append(nameEl, roleEl); row.appendChild(info);
+                if (!isMe && db && typeof u.uid === 'string') { const inviteBtn = document.createElement('button'); inviteBtn.dataset.invite = u.uid; inviteBtn.className = 'btn-elegant px-2 py-1 rounded-lg text-[10px] font-semibold shrink-0'; inviteBtn.textContent = 'Undang'; inviteBtn.addEventListener('click', () => sendMatchInvite(u.uid)); row.appendChild(inviteBtn); }
                 listEl.appendChild(row);
             });
             listEl.querySelectorAll('[data-invite]').forEach(btn => {
@@ -2429,16 +2469,12 @@
                 const isHere = rId === roomId;
                 const row = document.createElement('div');
                 row.className = `flex items-center justify-between gap-2 p-2 rounded-xl border ${isHere ? 'bg-white/10 border-white/30' : 'bg-white/5 border-white/10'}`;
-                row.innerHTML = `
-                    <div class="min-w-0">
-                        <div class="font-medium text-white truncate text-[11px]">${wName} vs ${bName}</div>
-                        <div class="text-[9px] text-neutral-400 truncate mt-0.5">${rId}</div>
-                    </div>
-                    ${isHere
-                        ? `<span class="text-[9px] uppercase tracking-wider px-2 py-0.5 rounded-full bg-emerald-500/20 border border-emerald-400/40 text-emerald-300 shrink-0">Di Sini</span>`
-                        : `<a href="?room=${encodeURIComponent(rId)}" class="btn-elegant px-2 py-1 rounded-lg text-[10px] font-semibold shrink-0">${hasSeat ? 'Gabung' : 'Tonton'}</a>`
-                    }
-                `;
+                const info = document.createElement('div'); info.className = 'min-w-0';
+                const title = document.createElement('div'); title.className = 'font-medium text-white truncate text-[11px]'; title.textContent = `${String(wName).slice(0,40)} vs ${String(bName).slice(0,40)}`;
+                const sub = document.createElement('div'); sub.className = 'text-[9px] text-neutral-400 truncate mt-0.5'; sub.textContent = String(rId).slice(0,80);
+                info.append(title, sub); row.appendChild(info);
+                if (isHere) { const tag = document.createElement('span'); tag.className = 'text-[9px] uppercase tracking-wider px-2 py-0.5 rounded-full bg-emerald-500/20 border border-emerald-400/40 text-emerald-300 shrink-0'; tag.textContent = 'Di Sini'; row.appendChild(tag); }
+                else { const link = document.createElement('a'); link.href = `?room=${encodeURIComponent(rId)}`; link.className = 'btn-elegant px-2 py-1 rounded-lg text-[10px] font-semibold shrink-0'; link.textContent = hasSeat ? 'Gabung' : 'Tonton'; row.appendChild(link); }
                 listEl.appendChild(row);
             });
         }
@@ -2521,6 +2557,7 @@
 
         // Mulai aplikasi: sembunyikan bootloading, jalankan timer, & cek nama tersimpan
         function startApp() {
+            window.__caturYukBootStarted = true;
             updateMyNameUI();
             startTimerLoop();
             if (myName) {
@@ -2540,6 +2577,30 @@
         } else {
             startApp();
         }
+    </script>
+    <script>
+        // Pengaman boot: bila modul JavaScript eksternal gagal diunduh/dijalankan,
+        // jangan biarkan layar boot berputar selamanya tanpa penjelasan.
+        window.setTimeout(function () {
+            if (window.__caturYukBootStarted) return;
+            var loader = document.getElementById('boot-loader');
+            if (!loader) return;
+            var progress = loader.querySelector('.boot-progress-fill');
+            if (progress) progress.style.display = 'none';
+            var message = loader.querySelector('p');
+            if (message) {
+                message.textContent = 'Aplikasi belum berhasil dimulai. Periksa koneksi internet atau buka melalui hosting HTTPS, lalu muat ulang halaman. Mode lokal tidak memerlukan Firebase.';
+                message.className = 'text-xs text-amber-200 text-center max-w-xs leading-relaxed mt-2';
+                message.style.textTransform = 'none';
+                message.style.letterSpacing = 'normal';
+            }
+            var button = document.createElement('button');
+            button.type = 'button';
+            button.textContent = 'Muat Ulang';
+            button.className = 'mt-3 px-5 py-2 rounded-xl border border-white/30 bg-white/10 text-white text-sm';
+            button.addEventListener('click', function () { window.location.reload(); });
+            loader.appendChild(button);
+        }, 9000);
     </script>
 </body>
 </html>
