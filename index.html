@@ -1478,8 +1478,6 @@
 
         function pushGameStateToCloud(isMove = false, isBotMove = false) {
             if (!db || myRole === 'spectator' || myRole === 'local') return;
-            const expectedTurn = turn === 'w' ? 'b' : 'w';
-            if (isMove && !isBotMove && myRole !== expectedTurn) return;
             const statePayload = {
                 board: JSON.stringify(board),
                 turn,
@@ -2254,7 +2252,12 @@
                         const newRole = data.players.white === myPlayerId ? 'w' : (data.players.black === myPlayerId ? 'b' : myRole);
                         if (newRole !== myRole) { myRole = newRole; isFlipped = myRole === 'b'; setRoleBadge(myRole); syncMyPresence(); }
                     }
-                    board = JSON.parse(data.board);
+                    try {
+                        board = typeof data.board === 'string' ? JSON.parse(data.board) : data.board;
+                    } catch (e) {
+                        console.error('Gagal membaca papan dari server:', e);
+                        return;
+                    }
                     turn = data.turn || 'w';
                     castling = data.castling || { wK: true, wQ: true, bK: true, bQ: true };
                     enPassantTarget = data.enPassantTarget || null;
