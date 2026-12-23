@@ -2,9 +2,8 @@
 <html lang="id">
 <head>
     <meta charset="UTF-8">
-    <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
     <title>Catur Yuk!</title>
-    <link rel="icon" type="image/svg+xml" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 45 45'%3E%3Cg fill='%23f5f5f5' stroke='%23111' stroke-width='1.5' stroke-linecap='round' stroke-linejoin='round'%3E%3Cpath d='M9 39h27v-3H9v3zM12 36v-4h21v4H12zM11 14V9h4v2h5V9h5v2h5V9h4v5' stroke-linecap='butt'/%3E%3Cpath d='M34 14l-3 3H14l-3-3'/%3E%3Cpath d='M31 17v12.5H14V17' stroke-linecap='butt' stroke-linejoin='miter'/%3E%3Cpath d='M31 29.5l1.5 2.5h-20l1.5-2.5'/%3E%3Cpath d='M11 14h23' fill='none' stroke-linejoin='miter'/%3E%3C/g%3E%3C/svg%3E">
     <script src="https://cdn.tailwindcss.com"></script>
     <link href="https://fonts.googleapis.com/css2?family=Cormorant+Garamond:wght@600;700&family=Inter:wght@400;500;600&display=swap" rel="stylesheet">
     <style>
@@ -52,28 +51,18 @@
             position: relative;
         }
 
-        .game-bar {
-            width: min(96vw, 82dvh);
-        }
-
-        @media (min-width: 1024px) {
-            .board-wrapper,
-            .game-bar {
-                width: min(92vw, 84dvh);
-            }
-        }
-
         .chess-board {
             display: grid;
             grid-template-columns: repeat(8, 1fr);
             grid-template-rows: repeat(8, 1fr);
             width: 100%;
             height: 100%;
-            border: 1px solid var(--board-border);
-            border-radius: 6px;
+            border-radius: 4px;
             overflow: hidden;
+            border: 1px solid #181818;
             user-select: none;
-            -webkit-user-select: none;
+            -webkit-tap-highlight-color: transparent;
+            touch-action: none;
         }
 
         .square {
@@ -81,154 +70,133 @@
             display: flex;
             align-items: center;
             justify-content: center;
-            width: 100%;
-            height: 100%;
             cursor: pointer;
-            touch-action: none;
+            transition: background-color 0.15s ease;
         }
 
-        .square.light { background-color: var(--board-light); color: #333; }
-        .square.dark { background-color: var(--board-dark); color: #e5e5e5; }
+        .square.light { background-color: var(--board-light); }
+        .square.dark { background-color: var(--board-dark); }
 
         .square.selected {
-            box-shadow: inset 0 0 0 3px #f59e0b;
-            background-color: var(--highlight-selected);
+            background-color: var(--highlight-selected) !important;
         }
 
-        .square.last-move-from {
-            background-image: linear-gradient(rgba(251, 191, 36, 0.35), rgba(251, 191, 36, 0.35));
-        }
-
-        .square.last-move-to {
-            background-image: linear-gradient(rgba(245, 158, 11, 0.52), rgba(245, 158, 11, 0.52));
-            box-shadow: inset 0 0 0 2.5px rgba(251, 191, 36, 0.9);
+        .square.last-move {
+            box-shadow: inset 0 0 0 3px rgba(0, 0, 0, 0.35);
         }
 
         .square.in-check {
-            background: radial-gradient(circle, rgba(239, 68, 68, 0.85) 20%, rgba(185, 28, 28, 0.55) 75%);
+            background: radial-gradient(circle, rgba(239, 68, 68, 0.9) 0%, rgba(153, 27, 27, 0.7) 100%) !important;
         }
 
-        .square.legal-dot::after {
+        /* Indikator langkah legal */
+        .legal-dot::after {
             content: '';
             position: absolute;
-            width: 28%;
-            height: 28%;
-            border-radius: 9999px;
-            background: rgba(16, 185, 129, 0.65);
+            width: 24%;
+            height: 24%;
+            border-radius: 50%;
+            background-color: rgba(0, 0, 0, 0.32);
             pointer-events: none;
         }
 
-        .square.legal-capture::after {
+        .legal-capture::after {
             content: '';
             position: absolute;
-            inset: 6%;
-            border-radius: 9999px;
-            border: 4px solid rgba(239, 68, 68, 0.65);
+            width: 82%;
+            height: 82%;
+            border-radius: 50%;
+            border: 4px solid rgba(0, 0, 0, 0.32);
             pointer-events: none;
         }
 
+        /* Bidak SVG */
         .piece {
             width: 84%;
             height: 84%;
             pointer-events: none;
-            filter: drop-shadow(0 2px 3px rgba(0, 0, 0, 0.35));
-            transition: transform 0.12s ease;
+            transition: transform 0.12s cubic-bezier(0.22, 1, 0.36, 1);
+            filter: drop-shadow(0 2px 3px rgba(0, 0, 0, 0.4));
         }
 
         .square.dragging .piece {
             opacity: 0.25;
         }
 
-        .coord-rank,
-        .coord-file {
-            position: absolute;
-            font-size: clamp(8px, 1.8vw, 11px);
-            font-weight: 600;
-            line-height: 1;
-            opacity: 0.65;
-            pointer-events: none;
-        }
-        .coord-rank { top: 3px; left: 4px; }
-        .coord-file { bottom: 2px; right: 4px; }
-
         #drag-ghost {
             position: fixed;
+            pointer-events: none;
+            z-index: 100;
+            transform: translate(-50%, -50%) scale(1.18);
+            filter: drop-shadow(0 12px 16px rgba(0, 0, 0, 0.55));
             display: none;
-            pointer-events: none;
-            z-index: 1000;
-            transform: translate(-50%, -50%) scale(1.1);
-            filter: drop-shadow(0 8px 16px rgba(0, 0, 0, 0.55));
-        }
-        #drag-ghost .piece {
-            width: 100%;
-            height: 100%;
         }
 
+        .square:hover .piece {
+            transform: scale(1.06);
+        }
+
+        .square.selected .piece {
+            transform: scale(1.1);
+        }
+
+        /* Koordinat papan */
+        .coord-rank {
+            position: absolute;
+            top: 2px;
+            left: 3px;
+            font-size: 0.65rem;
+            font-weight: 600;
+            pointer-events: none;
+            opacity: 0.7;
+        }
+
+        .coord-file {
+            position: absolute;
+            bottom: 1px;
+            right: 3px;
+            font-size: 0.65rem;
+            font-weight: 600;
+            pointer-events: none;
+            opacity: 0.7;
+        }
+
+        .light .coord-rank, .light .coord-file { color: var(--board-dark); }
+        .dark .coord-rank, .dark .coord-file { color: var(--board-light); }
+
+        /* Tombol Elegan */
         .btn-elegant {
-            background: rgba(255, 255, 255, 0.08);
-            border: 1px solid rgba(255, 255, 255, 0.18);
-            color: #f3f3f3;
-            transition: background 0.18s ease, border-color 0.18s ease, transform 0.12s ease;
-        }
-        .btn-elegant:hover {
-            background: rgba(255, 255, 255, 0.16);
-            border-color: rgba(255, 255, 255, 0.32);
-        }
-        .btn-elegant:active {
-            transform: scale(0.96);
-        }
-
-        .floating-panel {
-            position: fixed;
-            right: 3.5rem;
-            top: 50%;
-            transform: translateY(-50%) translateX(16px);
-            z-index: 45;
-            background: rgba(22, 22, 22, 0.96);
-            backdrop-filter: blur(14px);
+            background: #202020;
             border: 1px solid rgba(255, 255, 255, 0.2);
-            box-shadow: 0 20px 50px rgba(0, 0, 0, 0.75);
-            opacity: 0;
-            visibility: hidden;
-            pointer-events: none;
-            transition: opacity 0.2s ease, transform 0.2s ease, visibility 0.2s ease;
-        }
-        .floating-panel.open {
-            opacity: 1;
-            visibility: visible;
-            pointer-events: auto;
-            transform: translateY(-50%) translateX(0);
+            color: #f0f0f0;
+            transition: all 0.2s ease;
         }
 
-        @media (max-width: 640px) {
-            .floating-panel {
-                right: 1rem;
-                left: 1rem;
-                width: auto !important;
-                max-width: none;
-            }
+        .btn-elegant:hover {
+            border-color: #ffffff;
+            background: #2e2e2e;
+            transform: translateY(-1px);
+            box-shadow: 0 4px 12px rgba(255, 255, 255, 0.1);
         }
 
-        .history-scroll::-webkit-scrollbar { width: 5px; }
-        .history-scroll::-webkit-scrollbar-track { background: transparent; }
+        .btn-elegant:active {
+            transform: translateY(0);
+        }
+
+        /* Scrollbar halus */
+        .history-scroll::-webkit-scrollbar {
+            width: 5px;
+        }
+        .history-scroll::-webkit-scrollbar-track {
+            background: rgba(255, 255, 255, 0.03);
+            border-radius: 4px;
+        }
         .history-scroll::-webkit-scrollbar-thumb {
-            background: rgba(255, 255, 255, 0.2);
-            border-radius: 9999px;
+            background: rgba(255, 255, 255, 0.25);
+            border-radius: 4px;
         }
 
-        #chat-toast {
-            position: fixed;
-            top: 0.75rem;
-            left: 50%;
-            z-index: 60;
-            transform: translate(-50%, -140%);
-            opacity: 0;
-            pointer-events: none;
-            transition: transform 0.25s cubic-bezier(0.22, 1, 0.36, 1), opacity 0.25s ease;
-            backdrop-filter: blur(10px);
-        }
-
-        /* Notch & Floating Panels (Selalu Terlihat) */
+        /* Notch & Floating Panels */
         .notch-dock {
             position: fixed;
             right: 0;
@@ -239,36 +207,63 @@
             backdrop-filter: blur(12px);
             border: 1px solid rgba(255, 255, 255, 0.22);
             border-right: none;
-            border-radius: 12px 0 0 12px;
+            border-radius: 18px 0 0 18px;
             box-shadow: -8px 0 30px rgba(0, 0, 0, 0.6);
+            transition: transform 0.25s cubic-bezier(0.22, 1, 0.36, 1);
+        }
+
+        .notch-dock.collapsed {
+            transform: translate(calc(100% - 28px), -50%);
+        }
+
+        .floating-panel {
+            position: fixed;
+            right: 76px;
+            top: 50%;
+            transform: translateY(-50%) scale(0.96);
+            z-index: 39;
+            background: rgba(24, 24, 24, 0.96);
+            backdrop-filter: blur(16px);
+            border: 1px solid rgba(255, 255, 255, 0.25);
+            box-shadow: 0 20px 50px rgba(0, 0, 0, 0.75);
+            opacity: 0;
+            pointer-events: none;
+            transition: all 0.2s cubic-bezier(0.22, 1, 0.36, 1);
+        }
+
+        .floating-panel.open {
+            opacity: 1;
+            pointer-events: auto;
+            transform: translateY(-50%) scale(1);
         }
 
         @media (max-width: 640px) {
-            body {
-                padding-bottom: 4.75rem;
-            }
-            .notch-dock {
-                right: auto;
+            .floating-panel {
+                right: 12px;
+                left: 12px;
+                width: auto !important;
                 top: auto;
-                bottom: 0.75rem;
-                left: 50%;
-                transform: translateX(-50%);
-                border-right: 1px solid rgba(255, 255, 255, 0.22);
-                border-radius: 16px;
-                box-shadow: 0 10px 30px rgba(0, 0, 0, 0.65);
+                bottom: 16px;
+                transform: translateY(16px) scale(0.98);
             }
-            #notch-menu-items {
-                flex-direction: row !important;
-                gap: 0.45rem !important;
-                padding: 0.25rem 0.45rem !important;
-            }
-            #notch-menu-items .btn-elegant {
-                width: 2.35rem;
-                height: 2.35rem;
+            .floating-panel.open {
+                transform: translateY(0) scale(1);
             }
         }
+
+        /* Toast Notifikasi Pesan */
+        #chat-toast {
+            position: fixed;
+            top: 18px;
+            right: 18px;
+            z-index: 60;
+            transform: translateX(120%);
+            opacity: 0;
+            transition: all 0.3s cubic-bezier(0.22, 1, 0.36, 1);
+            pointer-events: none;
+        }
         #chat-toast.show {
-            transform: translate(-50%, 0);
+            transform: translateX(0);
             opacity: 1;
             pointer-events: auto;
         }
@@ -358,13 +353,13 @@
     </div>
 
     <div class="w-full h-full flex flex-col items-center justify-center gap-2">
-        <!-- Header Bersih dengan Ikon Giliran & Nama -->
-        <header class="game-bar flex items-center justify-between px-1 gap-2">
+        <!-- Header Bersih dengan Ikon Giliran, Nama & Badge Peran -->
+        <header class="w-[min(96vw,82dvh)] flex items-center justify-between px-1 gap-2">
             <div class="flex items-center gap-2 min-w-0">
                 <h1 class="text-2xl sm:text-3xl font-bold tracking-wide text-white shrink-0">
                     Catur <span class="text-neutral-400">Yuk!</span>
                 </h1>
-                <span id="role-badge" class="hidden text-[10px] uppercase tracking-wider px-2 py-0.5 rounded-full bg-white/10 border border-white/20 text-neutral-300 shrink-0"></span>
+                <span id="role-badge" class="text-[10px] uppercase tracking-wider px-2 py-0.5 rounded-full bg-white/10 border border-white/20 text-neutral-300 shrink-0">Menghubungkan...</span>
             </div>
 
             <div class="flex items-center gap-2">
@@ -385,7 +380,7 @@
         <!-- Area Papan Utama (Full Layar, Tanpa Teks Hitam/Putih di Tepi) -->
         <main class="w-full flex flex-col items-center gap-1.5">
             <!-- Bar Pemain Atas (Nama, Bidak Tertangkap, Timer) -->
-            <div class="game-bar flex items-center justify-between px-1 min-h-[28px] gap-2">
+            <div class="w-[min(96vw,82dvh)] flex items-center justify-between px-1 min-h-[28px] gap-2">
                 <div class="flex items-center gap-2 min-w-0">
                     <span id="top-player-name" class="text-xs font-semibold text-neutral-200 truncate max-w-[130px]">Menunggu...</span>
                     <div id="captured-black" class="flex flex-wrap justify-start gap-0.5 text-lg leading-none text-white"></div>
@@ -399,7 +394,7 @@
             </div>
 
             <!-- Bar Pemain Bawah (Nama, Bidak Tertangkap, Timer) -->
-            <div class="game-bar flex items-center justify-between px-1 min-h-[28px] gap-2">
+            <div class="w-[min(96vw,82dvh)] flex items-center justify-between px-1 min-h-[28px] gap-2">
                 <div class="flex items-center gap-2 min-w-0">
                     <span id="bottom-player-name" class="text-xs font-semibold text-neutral-200 truncate max-w-[130px]">Anda</span>
                     <div id="captured-white" class="flex flex-wrap justify-start gap-0.5 text-lg leading-none text-neutral-400"></div>
@@ -412,9 +407,12 @@
     <!-- Ghost Bidak untuk Drag & Drop -->
     <div id="drag-ghost"></div>
 
-    <!-- Notch Menu Floating (Selalu Terlihat: Kanan di Laptop, Bawah di HP) -->
-    <div id="notch-dock" class="notch-dock flex items-center py-1.5 px-1">
-        <div id="notch-menu-items" class="flex flex-col gap-2">
+    <!-- Notch Menu Floating (Sisi Kanan) -->
+    <div id="notch-dock" class="notch-dock flex items-center py-2 px-1.5 gap-1">
+        <button id="btn-toggle-notch" title="Sembunyikan/Tampilkan Menu" class="w-6 h-12 flex items-center justify-center text-neutral-300 hover:text-white text-xl font-bold select-none">
+            <span id="notch-arrow">›</span>
+        </button>
+        <div class="flex flex-col gap-2 pr-1">
             <button id="btn-toggle-players" title="Pemain & Penonton Online" class="btn-elegant w-10 h-10 rounded-xl flex items-center justify-center text-base relative">
                 👥
                 <span id="online-count-badge" class="absolute -top-1 -right-1 min-w-[16px] h-4 px-1 rounded-full bg-emerald-600 text-[10px] font-bold text-white flex items-center justify-center">1</span>
@@ -426,8 +424,8 @@
             </button>
             <button id="btn-toggle-timer" title="Pengaturan Waktu" class="btn-elegant w-10 h-10 rounded-xl flex items-center justify-center text-base">⏱️</button>
             <button id="btn-reset" title="Mulai Baru" class="btn-elegant w-10 h-10 rounded-xl flex items-center justify-center text-base">▶</button>
-            <button id="btn-sound" title="Suara" class="btn-elegant w-10 h-10 rounded-xl flex items-center justify-center text-base">
-                <span id="sound-icon">🔊</span>
+            <button id="btn-sound" title="Live Suara" class="btn-elegant w-10 h-10 rounded-xl flex items-center justify-center text-base">
+                <span id="sound-icon">📞</span>
             </button>
         </div>
     </div>
@@ -507,15 +505,29 @@
 
     <!-- Panel Floating: Live Chat -->
     <div id="panel-chat" class="floating-panel w-72 max-h-[65vh] rounded-2xl p-4 flex flex-col gap-3">
-        <div class="flex items-center justify-between border-b border-white/10 pb-2">
+        <div class="flex items-center justify-between border-b border-white/10 pb-2 gap-2">
             <h2 class="text-sm font-semibold tracking-wide text-white">Live Chat</h2>
-            <button data-close="panel-chat" class="text-neutral-400 hover:text-white text-sm px-1">✕</button>
+            <div class="flex items-center gap-1.5">
+                <button id="btn-voice-call" title="Live Suara" class="btn-elegant px-2 py-0.5 rounded-lg text-[10px] font-semibold flex items-center gap-1">
+                    <span id="voice-call-icon">📞</span>
+                    <span id="voice-call-label">Suara</span>
+                </button>
+                <button id="btn-voice-mute" title="Mute / Unmute" class="hidden btn-elegant px-2 py-0.5 rounded-lg text-[10px] font-semibold">
+                    <span id="voice-mute-icon">🎙️</span>
+                </button>
+                <button data-close="panel-chat" class="text-neutral-400 hover:text-white text-sm px-1">✕</button>
+            </div>
         </div>
+        <div id="voice-status-bar" class="hidden text-[10px] px-2.5 py-1.5 rounded-xl bg-emerald-500/15 border border-emerald-400/30 text-emerald-200 flex items-center justify-between">
+            <span id="voice-status-text">Menghubungkan suara...</span>
+            <span class="w-2 h-2 rounded-full bg-emerald-400 animate-pulse"></span>
+        </div>
+        <audio id="remote-audio" autoplay playsinline class="hidden"></audio>
         <div id="chat-messages" class="history-scroll overflow-y-auto flex-1 space-y-2.5 pr-1 min-h-[140px] max-h-64 text-xs">
             <div class="text-center text-neutral-500 py-4">Belum ada pesan.</div>
         </div>
         <form id="chat-form" class="flex items-center gap-2 pt-1 border-t border-white/10">
-            <input id="chat-input" type="text" placeholder="Ketik pesan..." autocomplete="off" class="flex-1 bg-white/5 border border-white/15 rounded-xl px-3 py-1.5 text-base sm:text-xs text-white placeholder-neutral-500 focus:outline-none focus:border-white/40" />
+            <input id="chat-input" type="text" placeholder="Ketik pesan..." autocomplete="off" class="flex-1 bg-white/5 border border-white/15 rounded-xl px-3 py-1.5 text-xs text-white placeholder-neutral-500 focus:outline-none focus:border-white/40" />
             <button type="submit" class="btn-elegant px-3 py-1.5 rounded-xl text-xs font-semibold">Kirim</button>
         </form>
     </div>
@@ -533,7 +545,7 @@
             <h2 id="name-modal-title" class="font-serif-title text-2xl font-bold text-white">Catur Yuk!</h2>
             <p class="text-xs text-neutral-400">Masukkan nama Anda untuk mulai bermain</p>
             <form id="name-form" class="w-full flex flex-col gap-3 mt-1">
-                <input id="name-input" type="text" maxlength="20" placeholder="Nama Anda..." required class="w-full bg-white/5 border border-white/20 rounded-xl px-3 py-2 text-base sm:text-sm text-white placeholder-neutral-500 text-center focus:outline-none focus:border-white/50" />
+                <input id="name-input" type="text" maxlength="20" placeholder="Nama Anda..." required class="w-full bg-white/5 border border-white/20 rounded-xl px-3 py-2 text-sm text-white placeholder-neutral-500 text-center focus:outline-none focus:border-white/50" />
                 <div class="flex gap-2 w-full">
                     <button type="button" id="btn-cancel-name" class="hidden flex-1 py-2 rounded-xl text-xs font-medium bg-white/5 hover:bg-white/10 text-neutral-300 border border-white/15">Batal</button>
                     <button type="submit" class="btn-elegant flex-1 py-2 rounded-xl text-xs font-semibold bg-white/15 border-white/30">Simpan</button>
@@ -548,14 +560,9 @@
             <div class="text-4xl text-white">🔄</div>
             <h2 id="reset-confirm-title" class="font-serif-title text-2xl font-bold text-white">Mulai Ulang?</h2>
             <p id="reset-confirm-message" class="text-xs text-neutral-300 leading-relaxed"></p>
-            <div class="flex flex-col gap-2 w-full mt-2">
-                <div class="flex gap-2 w-full">
-                    <button id="btn-reset-cancel" class="flex-1 py-2.5 rounded-xl text-xs font-medium bg-white/5 hover:bg-white/10 text-neutral-300 border border-white/15">Batal</button>
-                    <button id="btn-reset-proceed" class="btn-elegant flex-1 py-2.5 rounded-xl text-xs font-semibold bg-amber-500/20 border-amber-400/50 text-amber-100">Ya, Mulai Ulang</button>
-                </div>
-                <button id="btn-reset-leave-table" class="w-full py-2 rounded-xl text-xs font-semibold bg-red-600/20 hover:bg-red-600/30 text-red-200 border border-red-400/40 transition-colors">
-                    🚪 Tinggalkan Meja
-                </button>
+            <div class="flex gap-2 w-full mt-2">
+                <button id="btn-reset-cancel" class="flex-1 py-2.5 rounded-xl text-xs font-medium bg-white/5 hover:bg-white/10 text-neutral-300 border border-white/15">Batal</button>
+                <button id="btn-reset-proceed" class="btn-elegant flex-1 py-2.5 rounded-xl text-xs font-semibold bg-amber-500/20 border-amber-400/50 text-amber-100">Ya, Mulai Ulang</button>
             </div>
         </div>
     </div>
@@ -608,12 +615,12 @@
             <h2 id="gameover-title" class="font-serif-title text-3xl font-bold text-white">Skakmat!</h2>
             <p id="gameover-winner" class="text-sm font-semibold text-amber-300"></p>
             <p id="gameover-message" class="text-xs text-neutral-300 leading-relaxed"></p>
-            <div class="flex flex-col gap-2 w-full mt-2">
-                <button id="btn-modal-reset" class="btn-elegant w-full py-2.5 rounded-xl text-xs font-semibold bg-amber-500/20 border-amber-400/50 text-amber-100">
-                    🔄 Ulang Permainan
+            <div class="flex gap-2 w-full mt-2">
+                <button id="btn-modal-view-board" class="flex-1 py-2.5 rounded-xl text-xs font-medium bg-white/10 hover:bg-white/20 text-neutral-200 border border-white/15 transition-colors">
+                    Lihat Papan
                 </button>
-                <button id="btn-modal-leave-table" class="w-full py-2 rounded-xl text-xs font-semibold bg-red-600/20 hover:bg-red-600/30 text-red-200 border border-red-400/40 transition-colors">
-                    🚪 Tinggalkan Meja
+                <button id="btn-modal-reset" class="btn-elegant flex-1 py-2.5 rounded-xl text-xs font-semibold bg-amber-500/20 border-amber-400/50 text-amber-100">
+                    Ulang Permainan
                 </button>
             </div>
         </div>
@@ -643,12 +650,129 @@
         let presenceRef = null;
         let myInviteRef = null;
         let resetRequestRef = null;
+        let voiceRef = null;
         let myRole = 'local'; // 'w' | 'b' | 'spectator' | 'local'
         const myPlayerId = localStorage.getItem('catur_yuk_uid') || (() => {
             const id = 'u-' + Math.random().toString(36).slice(2, 10);
             localStorage.setItem('catur_yuk_uid', id);
             return id;
         })();
+
+        // State & Referensi DOM Live Suara (WebRTC) dan Chat
+        const btnVoiceCall = document.getElementById('btn-voice-call');
+        const voiceCallIcon = document.getElementById('voice-call-icon');
+        const voiceCallLabel = document.getElementById('voice-call-label');
+        const btnVoiceMute = document.getElementById('btn-voice-mute');
+        const voiceMuteIcon = document.getElementById('voice-mute-icon');
+        const voiceStatusBar = document.getElementById('voice-status-bar');
+        const voiceStatusText = document.getElementById('voice-status-text');
+        const remoteAudio = document.getElementById('remote-audio');
+        const chatMessages = document.getElementById('chat-messages');
+        const chatBadge = document.getElementById('chat-badge');
+        const panelChat = document.getElementById('panel-chat');
+        const chatToast = document.getElementById('chat-toast');
+        const toastSender = document.getElementById('toast-sender');
+        const toastText = document.getElementById('toast-text');
+        const spectatorModal = document.getElementById('spectator-modal');
+        const inviteModal = document.getElementById('invite-modal');
+        const inviteText = document.getElementById('invite-text');
+
+        let localStream = null;
+        let peerConnection = null;
+        let isInVoiceCall = false;
+        let isVoiceMuted = false;
+        let hasChatStarted = false;
+        let unreadCount = 0;
+        let toastTimeout = null;
+        let latestOnlineUsers = [];
+        let activeInvite = null;
+
+        function showChatToast(sender, text) {
+            if (!chatToast || !toastSender || !toastText) return;
+            toastSender.textContent = sender;
+            toastText.textContent = text;
+            chatToast.classList.add('show');
+            if (toastTimeout) clearTimeout(toastTimeout);
+            toastTimeout = setTimeout(() => {
+                chatToast.classList.remove('show');
+            }, 4000);
+        }
+
+        async function startVoiceCall() {
+            if (!db || !voiceRef) {
+                showChatToast('Live Suara', 'Hanya tersedia di mode online.');
+                return;
+            }
+            if (myRole !== 'w' && myRole !== 'b') {
+                showChatToast('Live Suara', 'Hanya pemain yang sedang duduk yang bisa Live Suara.');
+                return;
+            }
+            try {
+                updateVoiceUI(true, 'Meminta izin mikrofon...');
+                localStream = await navigator.mediaDevices.getUserMedia({ audio: true });
+                peerConnection = new RTCPeerConnection({
+                    iceServers: [{ urls: 'stun:stun.l.google.com:19302' }]
+                });
+                localStream.getTracks().forEach(track => peerConnection.addTrack(track, localStream));
+                peerConnection.ontrack = (event) => {
+                    if (remoteAudio && event.streams[0]) {
+                        remoteAudio.srcObject = event.streams[0];
+                        updateVoiceUI(true, 'Tersambung • Live Suara aktif');
+                    }
+                };
+                peerConnection.onicecandidate = (event) => {
+                    if (event.candidate && voiceRef) {
+                        push(ref(db, `rooms/${roomId}/voice/candidates/${myPlayerId}`), event.candidate.toJSON()).catch(() => {});
+                    }
+                };
+
+                const snap = await get(voiceRef);
+                const vData = snap.val();
+                if (vData && vData.offer && vData.offer.fromUid !== myPlayerId) {
+                    await peerConnection.setRemoteDescription(new RTCSessionDescription(vData.offer.sdp));
+                    const answer = await peerConnection.createAnswer();
+                    await peerConnection.setLocalDescription(answer);
+                    await update(voiceRef, {
+                        answer: { fromUid: myPlayerId, sdp: { type: answer.type, sdp: answer.sdp } }
+                    });
+                    updateVoiceUI(true, 'Menyambungkan ke lawan...');
+                } else {
+                    const offer = await peerConnection.createOffer();
+                    await peerConnection.setLocalDescription(offer);
+                    await set(voiceRef, {
+                        offer: { fromUid: myPlayerId, fromName: myName || 'Lawan', sdp: { type: offer.type, sdp: offer.sdp } }
+                    });
+                    updateVoiceUI(true, 'Menunggu lawan menjawab...');
+                }
+            } catch (err) {
+                console.error('Voice call error:', err);
+                showChatToast('Live Suara Gagal', 'Izin mikrofon ditolak atau tidak tersedia.');
+                endVoiceCall(true);
+            }
+        }
+
+        function endVoiceCall(clearSignal = true) {
+            if (localStream) {
+                localStream.getTracks().forEach(t => t.stop());
+                localStream = null;
+            }
+            if (peerConnection) {
+                peerConnection.close();
+                peerConnection = null;
+            }
+            if (remoteAudio) remoteAudio.srcObject = null;
+            if (clearSignal && db && voiceRef) {
+                remove(voiceRef).catch(() => {});
+            }
+            updateVoiceUI(false);
+        }
+
+        if (btnVoiceCall) {
+            btnVoiceCall.addEventListener('click', () => {
+                if (isInVoiceCall) endVoiceCall(true);
+                else startVoiceCall();
+            });
+        }
 
         function evaluateBoardForBot(b, botColor) {
             const oppColor = botColor === 'w' ? 'b' : 'w';
@@ -749,13 +873,10 @@
         function setRoleBadge(role) {
             const el = document.getElementById('role-badge');
             if (!el) return;
-            if (role === 'spectator') {
-                el.textContent = 'Penonton';
-                el.className = 'text-[10px] uppercase tracking-wider px-2 py-0.5 rounded-full bg-amber-500/20 border border-amber-400/40 text-amber-300 font-semibold shrink-0';
-            } else {
-                el.textContent = '';
-                el.className = 'hidden';
-            }
+            if (role === 'w') { el.textContent = 'Putih'; el.className = 'text-[10px] uppercase tracking-wider px-2 py-0.5 rounded-full bg-white text-black font-semibold shrink-0'; }
+            else if (role === 'b') { el.textContent = 'Hitam'; el.className = 'text-[10px] uppercase tracking-wider px-2 py-0.5 rounded-full bg-neutral-900 border border-white/40 text-white font-semibold shrink-0'; }
+            else if (role === 'spectator') { el.textContent = 'Penonton'; el.className = 'text-[10px] uppercase tracking-wider px-2 py-0.5 rounded-full bg-amber-500/20 border border-amber-400/40 text-amber-300 font-semibold shrink-0'; }
+            else { el.textContent = 'Lokal'; el.className = 'text-[10px] uppercase tracking-wider px-2 py-0.5 rounded-full bg-white/10 border border-white/20 text-neutral-300 shrink-0'; }
         }
 
         function updateMyNameUI() {
@@ -879,15 +1000,15 @@
                 b[1][c] = { color: 'b', type: 'p' };
                 b[6][c] = { color: 'w', type: 'p' };
                 b[7][c] = { color: 'w', type: back[c] };
-            }
-            return b;
-        }
-
-        function cloneBoard(b) {
-            return b.map(row => row.map(cell => cell ? { ...cell } : null));
-        }
+        let gameOverModalTimeout = null;
+        let hasDismissedGameOver = false;
 
         function initGame() {
+            if (gameOverModalTimeout) {
+                clearTimeout(gameOverModalTimeout);
+                gameOverModalTimeout = null;
+            }
+            hasDismissedGameOver = false;
             board = createInitialBoard();
             turn = 'w';
             selectedSq = null;
@@ -1124,9 +1245,8 @@
                     sq.dataset.c = c;
 
                     if (selectedSq && selectedSq.r === r && selectedSq.c === c) sq.classList.add('selected');
-                    if (lastMove) {
-                        if (lastMove.fromR === r && lastMove.fromC === c) sq.classList.add('last-move-from');
-                        if (lastMove.toR === r && lastMove.toC === c) sq.classList.add('last-move-to');
+                    if (lastMove && ((lastMove.fromR === r && lastMove.fromC === c) || (lastMove.toR === r && lastMove.toC === c))) {
+                        sq.classList.add('last-move');
                     }
                     if (checkKing && checkKing.r === r && checkKing.c === c) sq.classList.add('in-check');
 
@@ -1139,24 +1259,24 @@
                         const rankLbl = document.createElement('span');
                         rankLbl.className = 'coord-rank';
                         rankLbl.textContent = 8 - r;
-                        sq.appendChild(rankLbl);
-                    }
-                    if (vi === 7) {
-                        const fileLbl = document.createElement('span');
-                        fileLbl.className = 'coord-file';
-                        fileLbl.textContent = FILES[c];
-                        sq.appendChild(fileLbl);
-                    }
-
-                    const piece = board[r][c];
-                    if (piece) {
-                        sq.insertAdjacentHTML('beforeend', PIECE_SVGS[piece.color][piece.type]);
-                    }
-
-                    sq.addEventListener('click', () => handleSquareClick(r, c));
-                    sq.addEventListener('pointerdown', (e) => startDrag(e, r, c, sq));
-                    boardEl.appendChild(sq);
-                }
+        function showGameOverModal(result, delayMs = 0) {
+            if (!result || hasDismissedGameOver) return;
+            const openModal = () => {
+                if (!isGameOver || hasDismissedGameOver) return;
+                const modal = document.getElementById('gameover-modal');
+                if (!modal) return;
+                document.getElementById('gameover-icon').textContent = result.icon || '👑';
+                document.getElementById('gameover-title').textContent = result.title || 'Permainan Selesai';
+                document.getElementById('gameover-winner').textContent = result.winner || '';
+                document.getElementById('gameover-message').textContent = result.message || '';
+                modal.classList.remove('hidden');
+                modal.classList.add('flex');
+            };
+            if (gameOverModalTimeout) clearTimeout(gameOverModalTimeout);
+            if (delayMs > 0) {
+                gameOverModalTimeout = setTimeout(openModal, delayMs);
+            } else {
+                openModal();
             }
         }
 
@@ -1474,7 +1594,7 @@
                         message: 'Tidak ada langkah legal tersisa.'
                     };
                 }
-                showGameOverModal(gameResult);
+                showGameOverModal(gameResult, 1800);
             }
             pushGameStateToCloud();
             scheduleBotMove();
@@ -1524,39 +1644,29 @@
             if (myRole === 'spectator') return;
             const oppOnline = hasActiveOpponent();
             const amInCheck = (myRole === 'w' || myRole === 'b') && isInCheck(board, myRole);
+            const willResign = !isGameOver && history.length > 0 && oppOnline && !amInCheck;
 
             if (!oppOnline) {
                 resetConfirmTitle.textContent = isGameOver ? 'Ulang Permainan?' : 'Mulai Ulang Permainan?';
-                resetConfirmMessage.textContent = 'Permainan akan langsung direset kembali ke posisi awal.';
+                resetConfirmMessage.textContent = 'Permainan akan direset kembali ke posisi awal.';
                 btnResetProceed.textContent = 'Ya, Mulai Ulang';
             } else if (isGameOver) {
                 resetConfirmTitle.textContent = 'Ulang Permainan?';
-                resetConfirmMessage.textContent = 'Kedua pemain tetap duduk di meja ini dan warna bidak akan ditukar otomatis.';
-                btnResetProceed.textContent = 'Main Lagi';
+                resetConfirmMessage.textContent = 'Permintaan mulai ulang akan dikirim ke lawan. Permainan baru dimulai setelah lawan menyetujui.';
+                btnResetProceed.textContent = 'Kirim Permintaan';
             } else if (amInCheck) {
-                resetConfirmTitle.textContent = 'Mulai Ulang?';
-                resetConfirmMessage.textContent = 'Permainan akan langsung diulang di meja ini dengan bertukar warna.';
-                btnResetProceed.textContent = 'Ya, Mulai Ulang';
+                resetConfirmTitle.textContent = 'Minta Mulai Ulang?';
+                resetConfirmMessage.textContent = 'Anda sedang dalam posisi skak. Permintaan mulai ulang memerlukan persetujuan lawan.';
+                btnResetProceed.textContent = 'Kirim Permintaan';
             } else {
                 resetConfirmTitle.textContent = 'Menyerah & Mulai Ulang?';
-                resetConfirmMessage.textContent = 'Permainan akan langsung diulang di meja ini dengan kedua pemain tetap duduk, atau pilih Tinggalkan Meja untuk mencari lawan lain.';
-                btnResetProceed.textContent = 'Ulang di Meja Ini';
+                resetConfirmMessage.textContent = 'Jika Anda memulai ulang saat pertandingan berlangsung (tidak dalam posisi skak), Anda dianggap menyerah dan memerlukan persetujuan lawan.';
+                btnResetProceed.textContent = 'Menyerah & Minta Ulang';
             }
 
             resetConfirmModal.classList.remove('hidden');
             resetConfirmModal.classList.add('flex');
-        }
-
-        async function leaveTable() {
-            try {
-                if (db && (myRole === 'w' || myRole === 'b')) {
-                    const seatKey = myRole === 'w' ? 'white' : 'black';
-                    await remove(ref(db, `rooms/${roomId}/players/${seatKey}`)).catch(() => {});
-                    await remove(ref(db, `rooms/${roomId}/presence/${myPlayerId}`)).catch(() => {});
-                }
-            } finally {
-                window.location.search = `?room=${encodeURIComponent(createNewRoomId('meja'))}`;
-            }
+            btnResetProceed.dataset.willResign = willResign ? '1' : '0';
         }
 
         btnResetCancel.addEventListener('click', () => {
@@ -1567,11 +1677,42 @@
         btnResetProceed.addEventListener('click', () => {
             resetConfirmModal.classList.add('hidden');
             resetConfirmModal.classList.remove('flex');
-            swapSidesAndRestart();
-        });
 
-        document.getElementById('btn-reset-leave-table').addEventListener('click', leaveTable);
-        document.getElementById('btn-modal-leave-table').addEventListener('click', leaveTable);
+            if (!hasActiveOpponent()) {
+                swapSidesAndRestart();
+                return;
+            }
+
+            const willResign = btnResetProceed.dataset.willResign === '1';
+            if (willResign && !isGameOver) {
+                isGameOver = true;
+                const oppColor = myRole === 'w' ? 'b' : 'w';
+                const oppLabel = oppColor === 'w' ? 'Putih' : 'Hitam';
+                const oppName = playerNames[oppColor] && playerNames[oppColor] !== 'Menunggu...'
+                    ? `${playerNames[oppColor]} (${oppLabel})`
+                    : oppLabel;
+                gameResult = {
+                    icon: '🏳️',
+                    title: 'Menyerah',
+                    winner: `${oppName} Menang!`,
+                    message: `${myName || 'Lawan'} memilih menyerah dan meminta mulai ulang permainan.`
+                };
+                showGameOverModal(gameResult);
+                pushGameStateToCloud();
+            }
+
+            if (resetRequestRef) {
+                set(resetRequestRef, {
+                    fromUid: myPlayerId,
+                    fromName: myName || 'Lawan',
+                    fromRole: myRole,
+                    resigned: willResign,
+                    status: 'pending',
+                    ts: Date.now()
+                });
+                showChatToast('Permintaan Terkirim', 'Menunggu persetujuan lawan untuk mulai ulang...');
+            }
+        });
 
         btnOppResetDecline.addEventListener('click', () => {
             oppResetModal.classList.add('hidden');
@@ -1618,15 +1759,15 @@
                 // Bersihkan tampilan chat di mode lokal
                 chatMessages.innerHTML = '<div class="text-center text-neutral-500 py-4">Belum ada pesan.</div>';
                 hasChatStarted = false;
-                unreadCount = 0;
-                chatBadge.classList.add('hidden');
-                chatBadge.textContent = '0';
+        document.getElementById('btn-modal-view-board').addEventListener('click', () => {
+            hasDismissedGameOver = true;
+            const modal = document.getElementById('gameover-modal');
+            if (modal) {
+                modal.classList.add('hidden');
+                modal.classList.remove('flex');
             }
-            initGame();
-            pushGameStateToCloud();
-        }
-
-        document.getElementById('btn-reset').addEventListener('click', requestRestart);
+            showChatToast('Meninjau Papan', 'Tekan tombol ▶ di menu kanan untuk mulai ulang.');
+        });
         document.getElementById('btn-modal-reset').addEventListener('click', () => {
             const modal = document.getElementById('gameover-modal');
             if (modal) {
@@ -1637,410 +1778,21 @@
         });
 
         document.getElementById('btn-sound').addEventListener('click', () => {
-            soundEnabled = !soundEnabled;
-            document.getElementById('sound-icon').textContent = soundEnabled ? '🔊' : '🔇';
-        });
-
-        document.getElementById('btn-toggle-bot').addEventListener('click', () => {
-            if (myRole === 'spectator') {
-                showChatToast('Info', 'Penonton tidak dapat mengaktifkan Bot.');
-                return;
-            }
-            if (!isBotEnabled && hasActiveOpponent()) {
-                showChatToast('Lawan Aktif', 'Tidak bisa memakai Bot saat lawan manusia sudah bergabung.');
-                return;
-            }
-            isBotEnabled = !isBotEnabled;
-            updateBotButtonUI();
-            showChatToast(
-                isBotEnabled ? 'Mode Bot Aktif 🤖' : 'Mode Bot Mati',
-                isBotEnabled ? 'Bot akan bermain sebagai lawan sampai pemain lain bergabung.' : 'Giliran kembali menunggu pemain manusia.'
-            );
-            if (isBotEnabled) scheduleBotMove();
-            else if (botMoveTimeout) clearTimeout(botMoveTimeout);
-        });
-
-        function togglePanel(target) {
-            const isOpen = target.classList.contains('open');
-            panelPlayers.classList.remove('open');
-            panelHistory.classList.remove('open');
-            panelChat.classList.remove('open');
-            panelTimer.classList.remove('open');
-            if (!isOpen) {
-                target.classList.add('open');
-                if (target === panelChat) {
-                    unreadCount = 0;
-                    chatBadge.classList.add('hidden');
-                    chatBadge.textContent = '0';
-                }
-            }
-        }
-
-        document.getElementById('btn-toggle-players').addEventListener('click', () => togglePanel(panelPlayers));
-        document.getElementById('btn-toggle-history').addEventListener('click', () => togglePanel(panelHistory));
-        document.getElementById('btn-toggle-chat').addEventListener('click', () => togglePanel(panelChat));
-        document.getElementById('btn-toggle-timer').addEventListener('click', () => {
-            // Sinkronkan UI slider & checkbox saat panel dibuka
-            checkboxNoTimer.checked = isNoTimer;
-            const mins = Math.max(1, Math.min(60, Math.round(defaultTime / 60)));
-            timerSlider.value = mins;
-            timerSliderValue.textContent = `${mins} menit`;
-            updateTimerSliderUI();
-            togglePanel(panelTimer);
-        });
-
-        // Kontrol Panel Pengaturan Waktu (Slider & Ceklis Tanpa Waktu)
-        const checkboxNoTimer = document.getElementById('checkbox-no-timer');
-        const timerSliderGroup = document.getElementById('timer-slider-group');
-        const timerSlider = document.getElementById('timer-slider');
-        const timerSliderValue = document.getElementById('timer-slider-value');
-        const btnApplyTimer = document.getElementById('btn-apply-timer');
-        const timerLockNote = document.getElementById('timer-lock-note');
-
-        function updateTimerSliderUI() {
-            const isLocked = timerStarted && !isGameOver;
-            const disabled = checkboxNoTimer.checked || isLocked;
-
-            checkboxNoTimer.disabled = isLocked;
-            timerSlider.disabled = disabled;
-            timerSliderGroup.classList.toggle('opacity-40', disabled);
-            timerSliderGroup.classList.toggle('pointer-events-none', disabled);
-
-            btnApplyTimer.disabled = isLocked;
-            btnApplyTimer.classList.toggle('opacity-40', isLocked);
-            btnApplyTimer.classList.toggle('pointer-events-none', isLocked);
-            timerLockNote.classList.toggle('hidden', !isLocked);
-        }
-
-        checkboxNoTimer.addEventListener('change', updateTimerSliderUI);
-
-        timerSlider.addEventListener('input', () => {
-            timerSliderValue.textContent = `${timerSlider.value} menit`;
-        });
-
-        btnApplyTimer.addEventListener('click', () => {
-            if (myRole === 'spectator') {
-                showChatToast('Info', 'Penonton tidak dapat mengubah waktu.');
-                return;
-            }
-            if (timerStarted && !isGameOver) {
-                showChatToast('Terkunci', 'Waktu hanya dapat diubah di awal atau saat memulai ulang.');
-                return;
-            }
-            isNoTimer = checkboxNoTimer.checked;
-            defaultTime = Number(timerSlider.value) * 60;
-            timers = { w: defaultTime, b: defaultTime };
-            updateTimerDisplay();
-            pushGameStateToCloud();
-            panelTimer.classList.remove('open');
-            showChatToast(
-                'Waktu Diperbarui',
-                isNoTimer ? 'Mode Tanpa Waktu (∞) diaktifkan.' : `Durasi diatur ke ${timerSlider.value} menit.`
-            );
-        });
-
-        document.querySelectorAll('[data-close]').forEach(btn => {
-            btn.addEventListener('click', () => {
-                document.getElementById(btn.getAttribute('data-close')).classList.remove('open');
-            });
-        });
-
-        // Render Daftar Online & Fitur Undang Bertanding
-        let latestOnlineUsers = [];
-        let latestAllRooms = {};
-
-        function createNewRoomId(prefix = 'meja') {
-            return `${prefix}-${Math.random().toString(36).slice(2, 7)}`;
-        }
-
-        function sendMatchInvite(targetUser) {
-            if (!db || !targetUser || !targetUser.uid) return;
-            const targetRoom = createNewRoomId('match');
-            const inviteRef = ref(db, `invites/${targetUser.uid}`);
-            set(inviteRef, {
-                fromUid: myPlayerId,
-                fromName: myName || 'Tamu',
-                roomId: targetRoom,
-                status: 'pending',
-                ts: Date.now()
-            }).then(() => {
-                showChatToast('Undangan Terkirim', `Mengajak ${targetUser.name || 'Pemain'} ke meja baru...`);
-                setTimeout(() => {
-                    window.location.search = `?room=${encodeURIComponent(targetRoom)}`;
-                }, 900);
-            }).catch(() => {
-                showChatToast('Gagal', 'Tidak dapat mengirim undangan.');
-            });
-        }
-
-        function sendRandomInvite() {
-            if (!db) {
-                showChatToast('Info', 'Mode lokal tidak dapat mengirim undangan.');
-                return;
-            }
-            // Kumpulkan semua pengguna yang tidak sedang bertanding (penonton di seluruh meja)
-            const candidatesMap = new Map();
-            Object.values(latestAllRooms || {}).forEach(rData => {
-                const pres = rData?.presence ? Object.values(rData.presence) : [];
-                pres.forEach(u => {
-                    if (u && u.uid && u.uid !== myPlayerId && u.role === 'spectator') {
-                        candidatesMap.set(u.uid, u);
-                    }
-                });
-            });
-            const candidates = Array.from(candidatesMap.values());
-            if (candidates.length === 0) {
-                showChatToast('Belum Ada Pemain Luang', 'Semua pemain sedang bertanding atau belum ada penonton lain.');
-                return;
-            }
-            const chosen = candidates[Math.floor(Math.random() * candidates.length)];
-            const specModal = document.getElementById('spectator-modal');
-            if (specModal) {
-                specModal.classList.add('hidden');
-                specModal.classList.remove('flex');
-            }
-            sendMatchInvite(chosen);
-        }
-
-        // Tombol di panel Online & modal Penonton
-        document.getElementById('btn-new-room').addEventListener('click', () => {
-            window.location.search = `?room=${encodeURIComponent(createNewRoomId('meja'))}`;
-        });
-        document.getElementById('btn-random-invite').addEventListener('click', sendRandomInvite);
-
-        const spectatorModal = document.getElementById('spectator-modal');
-        document.getElementById('btn-spec-watch').addEventListener('click', () => {
-            spectatorModal.classList.add('hidden');
-            spectatorModal.classList.remove('flex');
-        });
-        document.getElementById('btn-spec-new-room').addEventListener('click', () => {
-            window.location.search = `?room=${encodeURIComponent(createNewRoomId('meja'))}`;
-        });
-        document.getElementById('btn-spec-random').addEventListener('click', sendRandomInvite);
-        document.getElementById('btn-spec-list').addEventListener('click', () => {
-            spectatorModal.classList.add('hidden');
-            spectatorModal.classList.remove('flex');
-            if (!panelPlayers.classList.contains('open')) togglePanel(panelPlayers);
-        });
-
-        function renderOnlineList(usersObj) {
-            const listEl = document.getElementById('online-list');
-            const badgeEl = document.getElementById('online-count-badge');
-            const users = usersObj ? Object.values(usersObj) : [];
-            latestOnlineUsers = users;
-            badgeEl.textContent = users.length || 1;
-            listEl.innerHTML = '';
-
-            if (users.length === 0) {
-                listEl.innerHTML = '<div class="text-center text-neutral-500 py-4">Belum ada pengguna lain.</div>';
-                return;
-            }
-
-            // Perbarui nama pemain Putih & Hitam dari daftar online
-            playerNames = { w: 'Menunggu...', b: 'Menunggu...' };
-            users.forEach(u => {
-                if (u.role === 'w') playerNames.w = u.name || 'Putih';
-                if (u.role === 'b') playerNames.b = u.name || 'Hitam';
-            });
-            updateTimerDisplay();
-            updateBotButtonUI();
-
-            users.forEach(u => {
-                const isMe = u.uid === myPlayerId;
-                const roleLabel = u.role === 'w' ? 'Putih' : u.role === 'b' ? 'Hitam' : 'Penonton';
-                const roleClass = u.role === 'w'
-                    ? 'bg-white text-black'
-                    : u.role === 'b'
-                        ? 'bg-neutral-900 border border-white/40 text-white'
-                        : 'bg-amber-500/20 border border-amber-400/40 text-amber-300';
-
-                const row = document.createElement('div');
-                row.className = 'flex items-center justify-between gap-2 p-2 rounded-xl bg-white/5 border border-white/10';
-                row.innerHTML = `
-                    <div class="flex items-center gap-2 min-w-0">
-                        <span class="w-2 h-2 rounded-full bg-emerald-400 shrink-0"></span>
-                        <div class="min-w-0">
-                            <div class="font-medium text-white truncate">${u.name || 'Tamu'}${isMe ? ' (Anda)' : ''}</div>
-                            <span class="inline-block text-[9px] uppercase tracking-wider px-1.5 py-0.2 rounded-full mt-0.5 ${roleClass}">${roleLabel}</span>
-                        </div>
-                    </div>
-                `;
-                if (!isMe && db) {
-                    const isMyCurrentOpponent = (myRole === 'w' && u.role === 'b') || (myRole === 'b' && u.role === 'w');
-                    if (isMyCurrentOpponent) {
-                        const tag = document.createElement('span');
-                        tag.className = 'text-[9px] uppercase tracking-wider px-2 py-0.5 rounded-full bg-amber-500/15 border border-amber-400/35 text-amber-200 shrink-0';
-                        tag.textContent = 'Lawan Anda';
-                        row.appendChild(tag);
-                    } else {
-                        const btn = document.createElement('button');
-                        btn.className = 'btn-elegant px-2.5 py-1 rounded-lg text-[10px] font-semibold shrink-0';
-                        btn.textContent = 'Undang';
-                        btn.addEventListener('click', () => sendMatchInvite(u));
-                        row.appendChild(btn);
-                    }
-                }
-                listEl.appendChild(row);
-            });
-        }
-
-        // Render Daftar Semua Meja / Pertandingan Aktif untuk Ditonton
-        function renderActiveRooms(roomsObj) {
-            latestAllRooms = roomsObj || {};
-            const listEl = document.getElementById('active-rooms-list');
-            if (!listEl) return;
-            listEl.innerHTML = '';
-
-            if (!roomsObj) {
-                listEl.innerHTML = '<div class="text-center text-neutral-500 py-2 text-[11px]">Belum ada meja aktif.</div>';
-                return;
-            }
-
-            const entries = Object.entries(roomsObj).filter(([, data]) => data && (data.presence || data.players));
-            if (entries.length === 0) {
-                listEl.innerHTML = '<div class="text-center text-neutral-500 py-2 text-[11px]">Belum ada meja aktif.</div>';
-                return;
-            }
-
-            entries.forEach(([rId, rData]) => {
-                const isCurrent = rId === roomId;
-                const pres = rData.presence ? Object.values(rData.presence) : [];
-                const hasWhite = Boolean(rData.players?.white);
-                const hasBlack = Boolean(rData.players?.black);
-                const hasOpenSeat = !hasWhite || !hasBlack;
-                const whitePlayer = pres.find(u => u.role === 'w')?.name || (hasWhite ? 'Putih' : 'Kosong');
-                const blackPlayer = pres.find(u => u.role === 'b')?.name || (hasBlack ? 'Hitam' : 'Kosong');
-                const viewerCount = pres.filter(u => u.role === 'spectator').length;
-
-                const row = document.createElement('div');
-                row.className = `flex items-center justify-between gap-2 p-2 rounded-xl border ${
-                    isCurrent ? 'bg-white/10 border-white/30' : 'bg-white/5 border-white/10'
-                }`;
-                row.innerHTML = `
-                    <div class="min-w-0">
-                        <div class="font-medium text-white truncate text-[11px]">${whitePlayer} vs ${blackPlayer}</div>
-                        <div class="text-[9px] text-neutral-400 truncate mt-0.5">${rId}${viewerCount > 0 ? ` • ${viewerCount} penonton` : ''}</div>
-                    </div>
-                `;
-                if (isCurrent) {
-                    const tag = document.createElement('span');
-                    tag.className = 'text-[9px] uppercase tracking-wider px-2 py-0.5 rounded-full bg-emerald-500/20 border border-emerald-400/40 text-emerald-300 shrink-0';
-                    tag.textContent = 'Di Sini';
-                    row.appendChild(tag);
-                } else {
-                    const btn = document.createElement('button');
-                    btn.className = `btn-elegant px-2.5 py-1 rounded-lg text-[10px] font-semibold shrink-0 ${
-                        hasOpenSeat ? 'bg-emerald-600/25 border-emerald-400/40 text-emerald-200' : ''
-                    }`;
-                    btn.textContent = hasOpenSeat ? 'Gabung' : 'Tonton';
-                    btn.addEventListener('click', () => {
-                        window.location.search = `?room=${encodeURIComponent(rId)}`;
-                    });
-                    row.appendChild(btn);
-                }
-                listEl.appendChild(row);
-            });
-        }
-
-        // Modal Undangan Masuk
-        const inviteModal = document.getElementById('invite-modal');
-        const inviteText = document.getElementById('invite-text');
-        let activeInvite = null;
-
-        document.getElementById('btn-decline-invite').addEventListener('click', () => {
-            if (activeInvite && myInviteRef) {
-                update(myInviteRef, { status: 'declined' });
-            }
-            inviteModal.classList.add('hidden');
-            inviteModal.classList.remove('flex');
-            activeInvite = null;
-        });
-
-        document.getElementById('btn-accept-invite').addEventListener('click', () => {
-            if (!activeInvite || !myInviteRef) return;
-            const targetRoom = activeInvite.roomId;
-            update(myInviteRef, { status: 'accepted' }).then(() => {
-                window.location.search = `?room=${targetRoom}`;
-            });
-        });
-
-        // Live Chat & Notifikasi Toast
-        const notchDock = document.getElementById('notch-dock');
-        const panelPlayers = document.getElementById('panel-players');
-        const panelHistory = document.getElementById('panel-history');
-        const panelChat = document.getElementById('panel-chat');
-        const panelTimer = document.getElementById('panel-timer');
-        const chatBadge = document.getElementById('chat-badge');
-        let unreadCount = 0;
-
-        const chatForm = document.getElementById('chat-form');
-        const chatInput = document.getElementById('chat-input');
-        const chatMessages = document.getElementById('chat-messages');
-        const chatToast = document.getElementById('chat-toast');
-        let toastTimer = null;
-        let hasChatStarted = false;
-
-        function showChatToast(sender, text) {
-            document.getElementById('toast-sender').textContent = sender;
-            document.getElementById('toast-text').textContent = text;
-            chatToast.classList.add('show');
-            clearTimeout(toastTimer);
-            toastTimer = setTimeout(() => {
-                chatToast.classList.remove('show');
-            }, 3500);
-        }
-
-        chatToast.addEventListener('click', () => {
-            chatToast.classList.remove('show');
-            if (!panelChat.classList.contains('open')) togglePanel(panelChat);
-        });
-
-        function appendChatMessage(sender, text, isSelf) {
-            if (!hasChatStarted) {
-                chatMessages.innerHTML = '';
-                hasChatStarted = true;
-            }
-            const bubble = document.createElement('div');
-            bubble.className = `flex flex-col ${isSelf ? 'items-end' : 'items-start'}`;
-            const time = new Date().toLocaleTimeString('id-ID', { hour: '2-digit', minute: '2-digit' });
-            bubble.innerHTML = `
-                <div class="max-w-[85%] rounded-2xl px-3 py-2 text-xs leading-relaxed ${
-                    isSelf
-                        ? 'bg-white/15 border border-white/30 text-white rounded-br-sm'
-                        : 'bg-[#181615] border border-white/15 text-neutral-200 rounded-bl-sm'
-                }">
-                    <span class="block text-[10px] font-semibold ${isSelf ? 'text-white' : 'text-neutral-400'} mb-0.5">${sender}</span>
-                    <span></span>
-                </div>
-                <span class="text-[9px] text-neutral-500 mt-0.5 px-1">${time} • Dibaca</span>
-            `;
-            bubble.querySelector('span:last-child').textContent = text;
-            chatMessages.appendChild(bubble);
-            chatMessages.scrollTop = chatMessages.scrollHeight;
-
-            if (!panelChat.classList.contains('open') || !isSelf) {
-                showChatToast(sender, text);
-            }
-            if (!panelChat.classList.contains('open') && !isSelf) {
-                unreadCount++;
-                chatBadge.textContent = unreadCount;
-                chatBadge.classList.remove('hidden');
-            }
-            playSound('move');
-        }
-
-        chatForm.addEventListener('submit', (e) => {
-            e.preventDefault();
-            const text = chatInput.value.trim();
-            if (!text) return;
-            const roleTag = myRole === 'w' ? 'Putih' : myRole === 'b' ? 'Hitam' : myRole === 'spectator' ? 'Penonton' : (turn === 'w' ? 'Putih' : 'Hitam');
-            const sender = myName ? `${myName} (${roleTag})` : roleTag;
-            if (db && chatRef) {
-                push(chatRef, { sender, text, uid: myPlayerId, ts: Date.now() });
+            if (isInVoiceCall) {
+                endVoiceCall(true);
             } else {
-                appendChatMessage(sender, text, true);
+                startVoiceCall();
             }
-            chatInput.value = '';
+        });
+
+        btnVoiceMute.addEventListener('click', () => {
+            if (!localStream) return;
+            isVoiceMuted = !isVoiceMuted;
+            localStream.getAudioTracks().forEach(track => {
+                track.enabled = !isVoiceMuted;
+            });
+            voiceMuteIcon.textContent = isVoiceMuted ? '🔇' : '🎙️';
+            showChatToast('Mikrofon', isVoiceMuted ? 'Suara Anda dibisukan (Mute).' : 'Mikrofon aktif kembali.');
         });
 
         // Inisialisasi Firebase Real-Time
@@ -2081,6 +1833,36 @@
                 presenceRef = ref(db, `rooms/${roomId}/presence`);
                 myInviteRef = ref(db, `invites/${myPlayerId}`);
                 resetRequestRef = ref(db, `rooms/${roomId}/resetRequest`);
+                voiceRef = ref(db, `rooms/${roomId}/voice`);
+
+                // Dengarkan signaling Live Suara (WebRTC)
+                onValue(voiceRef, async (snapshot) => {
+                    const vData = snapshot.val();
+                    if (!vData) {
+                        if (isInVoiceCall) {
+                            endVoiceCall(false);
+                            showChatToast('Live Suara', 'Panggilan suara berakhir.');
+                        }
+                        return;
+                    }
+                    // Notifikasi jika lawan memulai panggilan suara
+                    if (vData.offer && vData.offer.fromUid !== myPlayerId && !isInVoiceCall && (myRole === 'w' || myRole === 'b')) {
+                        showChatToast('📞 Panggilan Suara', `${vData.offer.fromName || 'Lawan'} mengajak Live Suara. Buka Chat & tekan Suara.`);
+                    }
+                    // Terapkan answer jika kita pemanggil
+                    if (peerConnection && vData.answer && vData.answer.fromUid !== myPlayerId && !peerConnection.currentRemoteDescription) {
+                        await peerConnection.setRemoteDescription(new RTCSessionDescription(vData.answer.sdp)).catch(() => {});
+                    }
+                    // Tambahkan ICE candidate dari lawan
+                    if (peerConnection && vData.candidates) {
+                        Object.entries(vData.candidates).forEach(([uid, cands]) => {
+                            if (uid === myPlayerId || !cands) return;
+                            Object.values(cands).forEach(cand => {
+                                peerConnection.addIceCandidate(new RTCIceCandidate(cand)).catch(() => {});
+                            });
+                        });
+                    }
+                });
 
                 const playersRef = ref(db, `rooms/${roomId}/players`);
                 const snap = await get(playersRef);
@@ -2174,27 +1956,21 @@
                 onValue(roomRef, (snapshot) => {
                     const data = snapshot.val();
                     if (!data || !data.board) {
-                        if (board.length === 0) initGame();
+                        initGame();
+                        if (myRole === 'w') pushGameStateToCloud();
                         return;
                     }
 
-                    // Sinkronkan peran (Putih/Hitam) jika terjadi tukar warna saat restart atau refresh cepat
-                    if (data.players) {
-                        const mySeat = data.players.white === myPlayerId
+                    // Sinkronkan peran (Putih/Hitam) jika terjadi tukar warna saat restart
+                    if (data.players && (myRole === 'w' || myRole === 'b')) {
+                        const newRole = data.players.white === myPlayerId
                             ? 'w'
-                            : (data.players.black === myPlayerId ? 'b' : null);
-
-                        if (mySeat && mySeat !== myRole) {
-                            myRole = mySeat;
+                            : (data.players.black === myPlayerId ? 'b' : myRole);
+                        if (newRole !== myRole) {
+                            myRole = newRole;
                             isFlipped = myRole === 'b';
                             setRoleBadge(myRole);
                             syncMyPresence();
-                            if (spectatorModal) {
-                                spectatorModal.classList.add('hidden');
-                                spectatorModal.classList.remove('flex');
-                            }
-                            const seatKey = myRole === 'w' ? 'white' : 'black';
-                            onDisconnect(ref(db, `rooms/${roomId}/players/${seatKey}`)).remove();
                         }
                     }
 
@@ -2233,8 +2009,13 @@
                     updateTimerDisplay();
 
                     if (isGameOver && gameResult) {
-                        showGameOverModal(gameResult);
+                        showGameOverModal(gameResult, 1800);
                     } else if (!isGameOver) {
+                        hasDismissedGameOver = false;
+                        if (gameOverModalTimeout) {
+                            clearTimeout(gameOverModalTimeout);
+                            gameOverModalTimeout = null;
+                        }
                         const modal = document.getElementById('gameover-modal');
                         if (modal) { modal.classList.add('hidden'); modal.classList.remove('flex'); }
                     }
@@ -2254,24 +2035,309 @@
                         return;
                     }
                     const list = Object.values(vals);
-                    if (list.length < lastSeenCount) {
-                        chatMessages.innerHTML = '';
-                        hasChatStarted = false;
-                        lastSeenCount = 0;
+                    chatMessages.innerHTML = '';
+                    list.forEach(msg => {
+                        const isMe = msg.uid === myPlayerId;
+                        const div = document.createElement('div');
+                        div.className = `flex flex-col ${isMe ? 'items-end' : 'items-start'}`;
+                        div.innerHTML = `
+                            <span class="text-[9px] text-neutral-400 px-1">${msg.name || 'Tamu'}</span>
+                            <div class="px-2.5 py-1.5 rounded-xl text-xs max-w-[85%] break-words ${isMe ? 'bg-white/20 text-white' : 'bg-white/10 text-neutral-200'}">${msg.text || ''}</div>
+                        `;
+                        chatMessages.appendChild(div);
+                    });
+                    chatMessages.scrollTop = chatMessages.scrollHeight;
+                    if (list.length > lastSeenCount && hasChatStarted) {
+                        const newest = list[list.length - 1];
+                        if (newest && newest.uid !== myPlayerId && !panelChat.classList.contains('open')) {
+                            unreadCount += (list.length - lastSeenCount);
+                            chatBadge.textContent = String(unreadCount);
+                            chatBadge.classList.remove('hidden');
+                            showChatToast(newest.name || 'Pesan Baru', newest.text || '');
+                        }
                     }
-                    if (list.length <= lastSeenCount) return;
-                    for (let i = lastSeenCount; i < list.length; i++) {
-                        const msg = list[i];
-                        appendChatMessage(msg.sender, msg.text, msg.uid === myPlayerId);
-                    }
+                    hasChatStarted = true;
                     lastSeenCount = list.length;
                 });
             } catch (err) {
-                console.error('Gagal menghubungkan ke Firebase:', err);
+                console.error('Firebase init error:', err);
                 setRoleBadge('local');
                 initGame();
             }
         }
+
+        function updateVoiceUI(active, statusMsg = '') {
+            isInVoiceCall = active;
+            btnVoiceMute.classList.toggle('hidden', !active);
+            voiceStatusBar.classList.toggle('hidden', !active);
+            const soundBtn = document.getElementById('btn-sound');
+            const soundIcon = document.getElementById('sound-icon');
+            if (active) {
+                voiceCallIcon.textContent = '📴';
+                voiceCallLabel.textContent = 'Tutup';
+                btnVoiceCall.classList.add('bg-red-600/30', 'border-red-400/50', 'text-red-200');
+                if (soundIcon) soundIcon.textContent = '📴';
+                if (soundBtn) soundBtn.classList.add('bg-red-600/30', 'border-red-400/50', 'text-red-200');
+                if (statusMsg) voiceStatusText.textContent = statusMsg;
+            } else {
+                voiceCallIcon.textContent = '📞';
+                voiceCallLabel.textContent = 'Suara';
+                btnVoiceCall.classList.remove('bg-red-600/30', 'border-red-400/50', 'text-red-200');
+                if (soundIcon) soundIcon.textContent = '📞';
+                if (soundBtn) soundBtn.classList.remove('bg-red-600/30', 'border-red-400/50', 'text-red-200');
+                isVoiceMuted = false;
+                voiceMuteIcon.textContent = '🎙️';
+            }
+        }
+
+        // Mulai aplikasi: cek nama tersimpan dulu
+        // ============================================================
+        // KONTROL NOTCH, PANEL FLOATING, CHAT, TIMER & MATCHMAKING
+        // ============================================================
+        const notchDock = document.getElementById('notch-dock');
+        const notchArrow = document.getElementById('notch-arrow');
+        const panelPlayers = document.getElementById('panel-players');
+        const panelHistory = document.getElementById('panel-history');
+        const panelTimer = document.getElementById('panel-timer');
+        const allPanels = [panelPlayers, panelHistory, panelChat, panelTimer].filter(Boolean);
+
+        function togglePanel(target) {
+            if (!target) return;
+            const willOpen = !target.classList.contains('open');
+            allPanels.forEach(p => p.classList.remove('open'));
+            if (willOpen) {
+                target.classList.add('open');
+                if (target === panelChat) {
+                    unreadCount = 0;
+                    chatBadge.classList.add('hidden');
+                    chatBadge.textContent = '0';
+                }
+            }
+        }
+
+        document.getElementById('btn-toggle-notch')?.addEventListener('click', () => {
+            notchDock.classList.toggle('collapsed');
+            notchArrow.textContent = notchDock.classList.contains('collapsed') ? '‹' : '›';
+        });
+        document.getElementById('btn-toggle-players')?.addEventListener('click', () => togglePanel(panelPlayers));
+        document.getElementById('btn-toggle-history')?.addEventListener('click', () => togglePanel(panelHistory));
+        document.getElementById('btn-toggle-chat')?.addEventListener('click', () => togglePanel(panelChat));
+        document.getElementById('btn-toggle-timer')?.addEventListener('click', () => togglePanel(panelTimer));
+
+        document.querySelectorAll('[data-close]').forEach(btn => {
+            btn.addEventListener('click', () => {
+                document.getElementById(btn.dataset.close)?.classList.remove('open');
+            });
+        });
+
+        chatToast?.addEventListener('click', () => {
+            chatToast.classList.remove('show');
+            togglePanel(panelChat);
+        });
+
+        // Form Live Chat
+        document.getElementById('chat-form')?.addEventListener('submit', (e) => {
+            e.preventDefault();
+            const input = document.getElementById('chat-input');
+            const text = input?.value.trim();
+            if (!text) return;
+            input.value = '';
+            if (db && chatRef) {
+                push(chatRef, {
+                    uid: myPlayerId,
+                    name: myName || 'Tamu',
+                    text,
+                    ts: Date.now()
+                }).catch(() => {});
+            } else {
+                const div = document.createElement('div');
+                div.className = 'flex flex-col items-end';
+                div.innerHTML = `<span class="text-[9px] text-neutral-400 px-1">${myName || 'Anda'}</span><div class="px-2.5 py-1.5 rounded-xl text-xs max-w-[85%] break-words bg-white/20 text-white">${text}</div>`;
+                if (chatMessages.textContent.includes('Belum ada pesan.')) chatMessages.innerHTML = '';
+                chatMessages.appendChild(div);
+                chatMessages.scrollTop = chatMessages.scrollHeight;
+            }
+        });
+
+        // Pengaturan Waktu
+        const checkboxNoTimer = document.getElementById('checkbox-no-timer');
+        const timerSlider = document.getElementById('timer-slider');
+        const timerSliderVal = document.getElementById('timer-slider-value');
+        const timerSliderGroup = document.getElementById('timer-slider-group');
+
+        checkboxNoTimer?.addEventListener('change', () => {
+            timerSliderGroup?.classList.toggle('opacity-40', checkboxNoTimer.checked);
+            if (timerSlider) timerSlider.disabled = checkboxNoTimer.checked;
+        });
+        timerSlider?.addEventListener('input', () => {
+            if (timerSliderVal) timerSliderVal.textContent = `${timerSlider.value} menit`;
+        });
+        document.getElementById('btn-apply-timer')?.addEventListener('click', () => {
+            if (timerStarted && history.length > 0 && !isGameOver) {
+                showChatToast('Terkunci', 'Waktu hanya dapat diubah di awal permainan.');
+                return;
+            }
+            isNoTimer = Boolean(checkboxNoTimer?.checked);
+            defaultTime = Number(timerSlider?.value || 10) * 60;
+            timers = { w: defaultTime, b: defaultTime };
+            updateTimerDisplay();
+            pushGameStateToCloud();
+            panelTimer?.classList.remove('open');
+            showChatToast('Waktu Diperbarui', isNoTimer ? 'Mode tanpa batas waktu (∞).' : `${defaultTime / 60} menit per pemain.`);
+        });
+
+        // Tombol Lawan Bot (AI)
+        document.getElementById('btn-toggle-bot')?.addEventListener('click', () => {
+            if (hasActiveOpponent() || myRole === 'spectator') return;
+            isBotEnabled = !isBotEnabled;
+            updateBotButtonUI();
+            if (isBotEnabled) {
+                showChatToast('Bot Aktif', 'Anda sekarang bermain melawan Bot (AI).');
+                scheduleBotMove();
+            } else {
+                if (botMoveTimeout) clearTimeout(botMoveTimeout);
+                showChatToast('Bot Nonaktif', 'Menunggu pemain lain bergabung.');
+            }
+        });
+
+        // Daftar Pemain & Penonton Online
+        function renderOnlineList(presenceData) {
+            const listEl = document.getElementById('online-list');
+            const badgeEl = document.getElementById('online-count-badge');
+            const users = presenceData ? Object.values(presenceData) : [];
+            latestOnlineUsers = users;
+            if (badgeEl) badgeEl.textContent = String(users.length || 1);
+
+            const wUser = users.find(u => u.role === 'w');
+            const bUser = users.find(u => u.role === 'b');
+            if (wUser) playerNames.w = wUser.name;
+            else if (myRole === 'w') playerNames.w = myName || 'Anda';
+            else playerNames.w = 'Menunggu...';
+            if (bUser) playerNames.b = bUser.name;
+            else if (myRole === 'b') playerNames.b = myName || 'Anda';
+            else playerNames.b = isBotEnabled ? 'Bot (AI)' : 'Menunggu...';
+            updateTimerDisplay();
+            updateBotButtonUI();
+
+            if (!listEl) return;
+            if (users.length === 0) {
+                listEl.innerHTML = '<div class="text-center text-neutral-500 py-4">Belum ada pemain online.</div>';
+                return;
+            }
+            listEl.innerHTML = '';
+            users.forEach(u => {
+                const isMe = u.uid === myPlayerId;
+                const roleLabel = u.role === 'w' ? 'Putih' : u.role === 'b' ? 'Hitam' : 'Penonton';
+                const row = document.createElement('div');
+                row.className = 'flex items-center justify-between gap-2 p-2 rounded-xl bg-white/5 border border-white/10';
+                row.innerHTML = `
+                    <div class="min-w-0">
+                        <div class="font-medium text-white truncate">${u.name || 'Tamu'} ${isMe ? '<span class="text-[10px] text-neutral-400">(Anda)</span>' : ''}</div>
+                        <div class="text-[10px] text-neutral-400">${roleLabel}</div>
+                    </div>
+                    ${!isMe && db ? `<button data-invite="${u.uid}" class="btn-elegant px-2 py-1 rounded-lg text-[10px] font-semibold shrink-0">Undang</button>` : ''}
+                `;
+                listEl.appendChild(row);
+            });
+            listEl.querySelectorAll('[data-invite]').forEach(btn => {
+                btn.addEventListener('click', () => sendMatchInvite(btn.dataset.invite));
+            });
+        }
+
+        // Daftar Meja / Pertandingan Aktif
+        function renderActiveRooms(roomsData) {
+            const listEl = document.getElementById('active-rooms-list');
+            if (!listEl) return;
+            if (!roomsData) {
+                listEl.innerHTML = '<div class="text-center text-neutral-500 py-2 text-[11px]">Belum ada meja aktif.</div>';
+                return;
+            }
+            listEl.innerHTML = '';
+            Object.entries(roomsData).forEach(([rId, rVal]) => {
+                const players = rVal?.players || {};
+                const pres = rVal?.presence ? Object.values(rVal.presence) : [];
+                const wName = pres.find(p => p.uid === players.white)?.name || (players.white ? 'Putih' : 'Kosong');
+                const bName = pres.find(p => p.uid === players.black)?.name || (players.black ? 'Hitam' : 'Kosong');
+                const hasSeat = !players.white || !players.black;
+                const isHere = rId === roomId;
+                const row = document.createElement('div');
+                row.className = `flex items-center justify-between gap-2 p-2 rounded-xl border ${isHere ? 'bg-white/10 border-white/30' : 'bg-white/5 border-white/10'}`;
+                row.innerHTML = `
+                    <div class="min-w-0">
+                        <div class="font-medium text-white truncate text-[11px]">${wName} vs ${bName}</div>
+                        <div class="text-[9px] text-neutral-400 truncate mt-0.5">${rId}</div>
+                    </div>
+                    ${isHere
+                        ? `<span class="text-[9px] uppercase tracking-wider px-2 py-0.5 rounded-full bg-emerald-500/20 border border-emerald-400/40 text-emerald-300 shrink-0">Di Sini</span>`
+                        : `<a href="?room=${encodeURIComponent(rId)}" class="btn-elegant px-2 py-1 rounded-lg text-[10px] font-semibold shrink-0">${hasSeat ? 'Gabung' : 'Tonton'}</a>`
+                    }
+                `;
+                listEl.appendChild(row);
+            });
+        }
+
+        function createNewRoom() {
+            const newId = 'match-' + Math.random().toString(36).slice(2, 7);
+            window.location.href = `?room=${encodeURIComponent(newId)}`;
+        }
+
+        async function sendMatchInvite(targetUid) {
+            if (!db || !targetUid) return;
+            const newRoom = 'match-' + Math.random().toString(36).slice(2, 7);
+            await set(ref(db, `invites/${targetUid}`), {
+                fromUid: myPlayerId,
+                fromName: myName || 'Pemain',
+                room: newRoom,
+                status: 'pending',
+                ts: Date.now()
+            }).catch(() => {});
+            showChatToast('Undangan Terkirim', 'Mengarahkan Anda ke meja baru...');
+            setTimeout(() => { window.location.href = `?room=${encodeURIComponent(newRoom)}`; }, 700);
+        }
+
+        function sendRandomInvite() {
+            const candidates = latestOnlineUsers.filter(u => u.uid !== myPlayerId && u.role === 'spectator');
+            if (candidates.length === 0) {
+                showChatToast('Tidak Ada Penonton', 'Belum ada pemain bebas yang tersedia untuk diundang.');
+                return;
+            }
+            const pick = candidates[Math.floor(Math.random() * candidates.length)];
+            sendMatchInvite(pick.uid);
+        }
+
+        document.getElementById('btn-new-room')?.addEventListener('click', createNewRoom);
+        document.getElementById('btn-random-invite')?.addEventListener('click', sendRandomInvite);
+
+        // Tombol Modal Penonton
+        document.getElementById('btn-spec-watch')?.addEventListener('click', () => {
+            spectatorModal.classList.add('hidden');
+            spectatorModal.classList.remove('flex');
+        });
+        document.getElementById('btn-spec-new-room')?.addEventListener('click', createNewRoom);
+        document.getElementById('btn-spec-random')?.addEventListener('click', () => {
+            spectatorModal.classList.add('hidden');
+            spectatorModal.classList.remove('flex');
+            sendRandomInvite();
+        });
+        document.getElementById('btn-spec-list')?.addEventListener('click', () => {
+            spectatorModal.classList.add('hidden');
+            spectatorModal.classList.remove('flex');
+            togglePanel(panelPlayers);
+        });
+
+        // Tombol Modal Undangan
+        document.getElementById('btn-decline-invite')?.addEventListener('click', () => {
+            inviteModal.classList.add('hidden');
+            inviteModal.classList.remove('flex');
+            if (db && myInviteRef) remove(myInviteRef).catch(() => {});
+        });
+        document.getElementById('btn-accept-invite')?.addEventListener('click', async () => {
+            inviteModal.classList.add('hidden');
+            inviteModal.classList.remove('flex');
+            const targetRoom = activeInvite?.room;
+            if (db && myInviteRef) await remove(myInviteRef).catch(() => {});
+            if (targetRoom) window.location.href = `?room=${encodeURIComponent(targetRoom)}`;
+        });
 
         // Mulai aplikasi: cek nama tersimpan dulu
         updateMyNameUI();
