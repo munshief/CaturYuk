@@ -739,12 +739,14 @@
             return score;
         }
 
-        function getAllLegalMovesForColor(b, color) {
+        function getAllLegalMovesForColor(b, color, state = null) {
             const moves = [];
+            const baseState = state || { castling: { ...castling }, enPassantTarget: enPassantTarget ? { ...enPassantTarget } : null };
             for (let r = 0; r < 8; r++) {
                 for (let c = 0; c < 8; c++) {
                     if (b[r][c]?.color === color) {
-                        getPseudoLegalMoves(b, r, c).forEach(m => {
+                        const p = b[r][c];
+                        getPseudoLegalMoves(b, r, c, baseState).forEach(m => {
                             const sim = cloneBoard(b);
                             const capturedPiece = m.isEnPassant ? b[r][m.c] : b[m.r][m.c];
                             if (m.isEnPassant) sim[r][m.c] = null;
@@ -758,8 +760,29 @@
                                 sim[m.r][m.c] = { color, type: 'q' };
                             }
                             if (!isInCheck(sim, color)) {
+                                const nextCastling = { ...baseState.castling };
+                                if (p.type === 'k') {
+                                    if (color === 'w') { nextCastling.wK = false; nextCastling.wQ = false; }
+                                    else { nextCastling.bK = false; nextCastling.bQ = false; }
+                                }
+                                if (p.type === 'r') {
+                                    if (r === 7 && c === 0) nextCastling.wQ = false;
+                                    if (r === 7 && c === 7) nextCastling.wK = false;
+                                    if (r === 0 && c === 0) nextCastling.bQ = false;
+                                    if (r === 0 && c === 7) nextCastling.bK = false;
+                                }
+                                if (capturedPiece?.type === 'r') {
+                                    if (m.r === 7 && m.c === 0) nextCastling.wQ = false;
+                                    if (m.r === 7 && m.c === 7) nextCastling.wK = false;
+                                    if (m.r === 0 && m.c === 0) nextCastling.bQ = false;
+                                    if (m.r === 0 && m.c === 7) nextCastling.bK = false;
+                                }
+                                const nextState = {
+                                    castling: nextCastling,
+                                    enPassantTarget: m.isDoublePawn ? { r: (r + m.r) / 2, c } : null
+                                };
                                 const capValue = capturedPiece ? (BOT_PIECE_VALUES[capturedPiece.type] || 1) : 0;
-                                moves.push({ fromR: r, fromC: c, move: m, sim, capValue });
+                                moves.push({ fromR: r, fromC: c, move: m, sim, state: nextState, capValue });
                             }
                         });
                     }
@@ -770,9 +793,9 @@
             return moves;
         }
 
-        function minimaxBot(simBoard, depth, alpha, beta, isMaximizing, botColor) {
+        function minimaxBot(simBoard, depth, alpha, beta, isMaximizing, botColor, state) {
             const currentColor = isMaximizing ? botColor : (botColor === 'w' ? 'b' : 'w');
-            const moves = getAllLegalMovesForColor(simBoard, currentColor);
+            const moves = getAllLegalMovesForColor(simBoard, currentColor, state);
 
             if (moves.length === 0) {
                 if (isInCheck(simBoard, currentColor)) {
@@ -788,7 +811,7 @@
             if (isMaximizing) {
                 let maxEval = -Infinity;
                 for (const cand of moves) {
-                    const evalScore = minimaxBot(cand.sim, depth - 1, alpha, beta, false, botColor);
+                    const evalScore = minimaxBot(cand.sim, depth - 1, alpha, beta, false, botColor, cand.state);
                     if (evalScore > maxEval) maxEval = evalScore;
                     if (evalScore > alpha) alpha = evalScore;
                     if (beta <= alpha) break;
@@ -797,7 +820,7 @@
             } else {
                 let minEval = Infinity;
                 for (const cand of moves) {
-                    const evalScore = minimaxBot(cand.sim, depth - 1, alpha, beta, true, botColor);
+                    const evalScore = minimaxBot(cand.sim, depth - 1, alpha, beta, true, botColor, cand.state);
                     if (evalScore < minEval) minEval = evalScore;
                     if (evalScore < beta) beta = evalScore;
                     if (beta <= alpha) break;
@@ -814,7 +837,7 @@
 
             botMoveTimeout = setTimeout(() => {
                 if (!isBotEnabled || isGameOver || hasActiveOpponent() || turn !== botColor) return;
-                const myMoves = getAllLegalMovesForColor(board, botColor);
+                const myMoves = getAllLegalMovesForColor(board, botColor, { castling: { ...castling }, enPassantTarget: enPassantTarget ? { ...enPassantTarget } : null });
                 if (myMoves.length === 0) return;
 
                 let bestScore = -Infinity;
@@ -822,7 +845,7 @@
                 const searchDepth = 2; // 1 (bot) + 2 (lawan -> bot) = 3-ply total
 
                 for (const cand of myMoves) {
-                    const score = minimaxBot(cand.sim, searchDepth, -Infinity, Infinity, false, botColor);
+                    const score = minimaxBot(cand.sim, searchDepth, -Infinity, Infinity, false, botColor, cand.state);
                     if (score > bestScore) {
                         bestScore = score;
                         bestMoves = [cand];
@@ -869,7 +892,13 @@
         // KONFIGURASI FIREBASE REAL-TIME
         // ============================================================
         let initializeApp, getApps, getApp;
-        let getDatabase, ref, set, get, update, remove, push, onValue, onDisconnect, runTransaction;
+        let getDatabase, ref, set, get, update, remove, push, onValue, onDisconnect, runTransaction, query, limitToLast;
+        let chatListenRef = null;
+        let realtimeSetupPromise = null;
+        let timerSyncInFlight = false;
+        let lastTimerCloudSync = 0;
+        // Revisi langkah terakhir yang telah dikonfirmasi Firebase.
+        let cloudMoveVersion = 0;
 
         const firebaseConfig = {
             apiKey: "AIzaSyC-fM1tfEo0qb__PINK5FMSxwNfpcr8g-4",
@@ -1098,7 +1127,16 @@
         function getPositionKey() {
             const rows = board.map(row => row.map(p => (p ? p.color + p.type : '.')).join('')).join('/');
             const cast = `${castling.wK ? 'K' : ''}${castling.wQ ? 'Q' : ''}${castling.bK ? 'k' : ''}${castling.bQ ? 'q' : ''}` || '-';
-            const ep = enPassantTarget ? `${enPassantTarget.r},${enPassantTarget.c}` : '-';
+            let ep = '-';
+            if (enPassantTarget && enPassantTarget.r >= 0 && enPassantTarget.r < 8 && enPassantTarget.c >= 0 && enPassantTarget.c < 8) {
+                const sourceRow = enPassantTarget.r + (turn === 'w' ? 1 : -1);
+                const canCapture = [-1, 1].some(dc => {
+                    const sourceCol = enPassantTarget.c + dc;
+                    return sourceRow >= 0 && sourceRow < 8 && sourceCol >= 0 && sourceCol < 8 &&
+                        board[sourceRow][sourceCol]?.color === turn && board[sourceRow][sourceCol]?.type === 'p';
+                });
+                if (canCapture) ep = `${enPassantTarget.r},${enPassantTarget.c}`;
+            }
             return `${rows}|${turn}|${cast}|${ep}`;
         }
 
@@ -1173,7 +1211,9 @@
             return isSquareAttacked(b, kr, kc, color === 'w' ? 'b' : 'w');
         }
 
-        function getPseudoLegalMoves(b, r, c) {
+        function getPseudoLegalMoves(b, r, c, state = null) {
+            const activeCastling = state?.castling || castling;
+            const activeEnPassant = state?.enPassantTarget ?? enPassantTarget;
             const p = b[r][c];
             if (!p) return [];
             const moves = [];
@@ -1190,7 +1230,7 @@
                     const nr = r + dir, nc = c + dc;
                     if (nr >= 0 && nr < 8 && nc >= 0 && nc < 8) {
                         if (b[nr][nc]?.color === opp) moves.push({ r: nr, c: nc });
-                        else if (enPassantTarget && enPassantTarget.r === nr && enPassantTarget.c === nc) {
+                        else if (activeEnPassant && activeEnPassant.r === nr && activeEnPassant.c === nc) {
                             moves.push({ r: nr, c: nc, isEnPassant: true });
                         }
                     }
@@ -1225,17 +1265,18 @@
                 }
                 const homeRow = p.color === 'w' ? 7 : 0;
                 if (r === homeRow && c === 4 && !isInCheck(b, p.color)) {
-                    const canK = p.color === 'w' ? castling.wK : castling.bK;
-                    const canQ = p.color === 'w' ? castling.wQ : castling.bQ;
-                    if (canK && !b[homeRow][5] && !b[homeRow][6] && !isSquareAttacked(b, homeRow, 5, opp) && !isSquareAttacked(b, homeRow, 6, opp)) {
+                    const canK = p.color === 'w' ? activeCastling.wK : activeCastling.bK;
+                    const canQ = p.color === 'w' ? activeCastling.wQ : activeCastling.bQ;
+                    if (canK && b[homeRow][7]?.type === 'r' && b[homeRow][7]?.color === p.color && !b[homeRow][5] && !b[homeRow][6] && !isSquareAttacked(b, homeRow, 5, opp) && !isSquareAttacked(b, homeRow, 6, opp)) {
                         moves.push({ r: homeRow, c: 6, isCastle: 'K' });
                     }
-                    if (canQ && !b[homeRow][3] && !b[homeRow][2] && !b[homeRow][1] && !isSquareAttacked(b, homeRow, 3, opp) && !isSquareAttacked(b, homeRow, 2, opp)) {
+                    if (canQ && b[homeRow][0]?.type === 'r' && b[homeRow][0]?.color === p.color && !b[homeRow][3] && !b[homeRow][2] && !b[homeRow][1] && !isSquareAttacked(b, homeRow, 3, opp) && !isSquareAttacked(b, homeRow, 2, opp)) {
                         moves.push({ r: homeRow, c: 2, isCastle: 'Q' });
                     }
                 }
             }
-            return moves;
+            // Raja tidak pernah boleh ditangkap; permainan berakhir melalui skakmat.
+            return moves.filter(m => b[m.r][m.c]?.type !== 'k');
         }
 
         function getLegalMoves(r, c) {
@@ -1496,9 +1537,19 @@
                 timerStarted,
                 lastTimerSync: Date.now()
             };
+            lastTimerCloudSync = statePayload.lastTimerSync;
+
+            // Kirim langkah langsung ke Firebase beserta kenaikan moveVersion agar
+            // langkah selalu terbaca oleh lawan tanpa dibatalkan diam-diam oleh transaksi.
+            if (isMove) {
+                const nextVersion = cloudMoveVersion + 1;
+                statePayload.moveVersion = nextVersion;
+                cloudMoveVersion = nextVersion;
+            }
+
             update(roomRef, statePayload).catch(err => {
                 console.error('Sync gagal:', err);
-                showChatToast('Koneksi bermasalah', 'Gagal mengirim langkah ke server.');
+                showChatToast('Koneksi bermasalah', 'Gagal menyinkronkan data permainan.');
             });
         }
 
@@ -1585,9 +1636,9 @@
                 isGameOver = true;
                 gameResult = { icon: '½', title: 'Remis (Pengulangan)', winner: 'Hasil Seri', message: 'Posisi yang sama telah berulang 3 kali (termasuk skak abadi).' };
                 showGameOverModal(gameResult, 1500);
-            } else if (halfMoveClock >= 100) {
+            } else if (halfMoveClock >= 150) {
                 isGameOver = true;
-                gameResult = { icon: '½', title: 'Remis (50 Langkah)', winner: 'Hasil Seri', message: '50 langkah penuh berlalu tanpa perpindahan pion atau bidak yang dimakan.' };
+                gameResult = { icon: '½', title: 'Remis (75 Langkah)', winner: 'Hasil Seri', message: '75 langkah penuh berlalu tanpa perpindahan pion atau bidak yang dimakan.' };
                 showGameOverModal(gameResult, 1500);
             } else if (isInsufficientMaterial(board)) {
                 isGameOver = true;
@@ -1639,6 +1690,16 @@
                 if (isNoTimer || !timerStarted || isGameOver || isLobbyMode) return;
                 timers[turn] = Math.max(0, timers[turn] - 1);
                 updateTimerDisplay();
+                // Sinkronkan jam berkala dari browser pemain yang sedang mendapat giliran.
+                // Ini mengurangi selisih timer antarpemain tanpa menulis state papan setiap detik.
+                const now = Date.now();
+                if (db && roomRef && myRole === turn && now - lastTimerCloudSync >= 5000 && !timerSyncInFlight) {
+                    timerSyncInFlight = true;
+                    lastTimerCloudSync = now;
+                    update(roomRef, { timers: { w: timers.w, b: timers.b }, lastTimerSync: now })
+                        .catch(err => console.warn('Sinkronisasi timer gagal:', err))
+                        .finally(() => { timerSyncInFlight = false; });
+                }
                 if (timers[turn] === 0) {
                     isGameOver = true;
                     const winnerColor = turn === 'w' ? 'b' : 'w';
@@ -1879,14 +1940,16 @@
             if (!db) return;
             if (isLobbyMode) {
                 const lobbyPresRef = ref(db, `rooms/lobby/presence/${myPlayerId}`);
-                set(lobbyPresRef, { uid: myPlayerId, name: myName || 'Tamu', role: 'spectator', room: 'lobby', ts: Date.now() }).catch(() => {});
-                onDisconnect(lobbyPresRef).remove();
+                onDisconnect(lobbyPresRef).remove().then(() =>
+                    set(lobbyPresRef, { uid: myPlayerId, name: myName || 'Tamu', role: 'spectator', room: 'lobby', ts: Date.now() })
+                ).catch(err => console.warn('Presence lobby gagal:', err));
                 return;
             }
             if (!presenceRef) return;
             const myPresRef = ref(db, `rooms/${roomId}/presence/${myPlayerId}`);
-            set(myPresRef, { uid: myPlayerId, name: myName || 'Tamu', role: myRole, room: roomId, ts: Date.now() }).catch(() => {});
-            onDisconnect(myPresRef).remove();
+            onDisconnect(myPresRef).remove().then(() =>
+                set(myPresRef, { uid: myPlayerId, name: myName || 'Tamu', role: myRole, room: roomId, ts: Date.now() })
+            ).catch(err => console.warn('Presence pemain gagal:', err));
         }
 
         function renderOnlineList(presenceData) {
@@ -1951,11 +2014,9 @@
                 const pres = rVal?.presence ? Object.values(rVal.presence) : [];
                 const isHere = !isLobbyMode && rId === roomId;
                 const isEmpty = !players.white && !players.black && pres.length === 0;
-                if (isEmpty && !isHere && rId !== 'meja-utama') {
-                    if (db) remove(ref(db, `rooms/${rId}`)).catch(() => {});
-                    return false;
-                }
-                return true;
+                // Jangan menghapus room dari dalam renderer. Presence bisa terlambat pulih
+                // setelah reconnect sehingga cleanup otomatis berisiko menghapus meja aktif.
+                return !isEmpty || isHere || rId === 'meja-utama';
             });
 
             // Deduplikasi: jika 1 pemain muncul menunggu di beberapa meja, tampilkan hanya 1 meja terbaru
@@ -2087,6 +2148,13 @@
         }
 
         async function setupRealtime() {
+            if (realtimeSetupPromise) return realtimeSetupPromise;
+            realtimeSetupPromise = setupRealtimeInternal();
+            try { return await realtimeSetupPromise; }
+            catch (err) { realtimeSetupPromise = null; throw err; }
+        }
+
+        async function setupRealtimeInternal() {
             if (!isFirebaseConfigured) {
                 setRoleBadge('local');
                 if (!isLobbyMode) initGame();
@@ -2096,11 +2164,12 @@
                 const appModule = await import("https://www.gstatic.com/firebasejs/10.12.2/firebase-app.js");
                 const dbModule = await import("https://www.gstatic.com/firebasejs/10.12.2/firebase-database.js");
                 ({ initializeApp, getApps, getApp } = appModule);
-                ({ getDatabase, ref, set, get, update, remove, push, onValue, onDisconnect, runTransaction } = dbModule);
+                ({ getDatabase, ref, set, get, update, remove, push, onValue, onDisconnect, runTransaction, query, limitToLast } = dbModule);
                 const app = getApps().length ? getApp() : initializeApp(firebaseConfig);
                 db = getDatabase(app);
                 roomRef = ref(db, `rooms/${roomId}`);
                 chatRef = ref(db, `rooms/${roomId}/chats`);
+                chatListenRef = query(chatRef, limitToLast(100));
                 presenceRef = ref(db, `rooms/${roomId}/presence`);
                 myInviteRef = ref(db, `invites/${myPlayerId}`);
                 resetRequestRef = ref(db, `rooms/${roomId}/resetRequest`);
@@ -2197,8 +2266,7 @@
                         if (hadDisconnected) { showChatToast('Terhubung Kembali', 'Koneksi pulih!'); hadDisconnected = false; }
                         if (myRole === 'w' || myRole === 'b') {
                             const seatRef = ref(db, `rooms/${roomId}/players/${myRole === 'w' ? 'white' : 'black'}`);
-                            set(seatRef, myPlayerId).catch(() => {});
-                            onDisconnect(seatRef).remove();
+                            onDisconnect(seatRef).remove().then(() => set(seatRef, myPlayerId)).catch(err => console.warn('Seat reconnect gagal:', err));
                         }
                         syncMyPresence();
                     } else {
@@ -2253,11 +2321,18 @@
                         if (newRole !== myRole) { myRole = newRole; isFlipped = myRole === 'b'; setRoleBadge(myRole); syncMyPresence(); }
                     }
                     try {
-                        board = typeof data.board === 'string' ? JSON.parse(data.board) : data.board;
+                        const parsedBoard = typeof data.board === 'string' ? JSON.parse(data.board) : data.board;
+                        const validBoard = Array.isArray(parsedBoard) && parsedBoard.length === 8 && parsedBoard.every(row =>
+                            Array.isArray(row) && row.length === 8 && row.every(piece => piece === null ||
+                                (piece && ['w','b'].includes(piece.color) && ['k','q','r','b','n','p'].includes(piece.type)))
+                        );
+                        if (!validBoard) throw new Error('Format papan tidak valid');
+                        board = parsedBoard;
                     } catch (e) {
                         console.error('Gagal membaca papan dari server:', e);
                         return;
                     }
+                    cloudMoveVersion = Number(data.moveVersion || 0);
                     turn = data.turn || 'w';
                     castling = data.castling || { wK: true, wQ: true, bK: true, bQ: true };
                     enPassantTarget = data.enPassantTarget || null;
@@ -2290,7 +2365,7 @@
                 });
 
                 let lastSeenCount = 0;
-                onValue(chatRef, (snapshot) => {
+                onValue(chatListenRef || chatRef, (snapshot) => {
                     const vals = snapshot.val();
                     if (!vals) {
                         if (chatMessages) chatMessages.innerHTML = '<div class="text-center text-neutral-500 py-4">Belum ada pesan.</div>';
@@ -2322,6 +2397,7 @@
                     hasChatStarted = true; lastSeenCount = list.length;
                 });
             } catch (err) {
+                realtimeSetupPromise = null;
                 console.error('Firebase init error:', err);
                 setRoleBadge('local'); myRole = 'local';
                 if (!isLobbyMode) initGame();
