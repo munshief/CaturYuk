@@ -1000,6 +1000,14 @@
                 b[1][c] = { color: 'b', type: 'p' };
                 b[6][c] = { color: 'w', type: 'p' };
                 b[7][c] = { color: 'w', type: back[c] };
+            }
+            return b;
+        }
+
+        function cloneBoard(b) {
+            return b.map(row => row.map(cell => cell ? { ...cell } : null));
+        }
+
         let gameOverModalTimeout = null;
         let hasDismissedGameOver = false;
 
@@ -1259,6 +1267,27 @@
                         const rankLbl = document.createElement('span');
                         rankLbl.className = 'coord-rank';
                         rankLbl.textContent = 8 - r;
+                        sq.appendChild(rankLbl);
+                    }
+                    if (vi === 7) {
+                        const fileLbl = document.createElement('span');
+                        fileLbl.className = 'coord-file';
+                        fileLbl.textContent = FILES[c];
+                        sq.appendChild(fileLbl);
+                    }
+
+                    const piece = board[r][c];
+                    if (piece) {
+                        sq.innerHTML += PIECE_SVGS[piece.color][piece.type];
+                    }
+
+                    sq.addEventListener('click', () => handleSquareClick(r, c));
+                    sq.addEventListener('pointerdown', (e) => startDrag(e, r, c, sq));
+                    boardEl.appendChild(sq);
+                }
+            }
+        }
+
         function showGameOverModal(result, delayMs = 0) {
             if (!result || hasDismissedGameOver) return;
             const openModal = () => {
@@ -1278,18 +1307,6 @@
             } else {
                 openModal();
             }
-        }
-
-        function showGameOverModal(result) {
-            if (!result) return;
-            const modal = document.getElementById('gameover-modal');
-            if (!modal) return;
-            document.getElementById('gameover-icon').textContent = result.icon || '👑';
-            document.getElementById('gameover-title').textContent = result.title || 'Permainan Selesai';
-            document.getElementById('gameover-winner').textContent = result.winner || '';
-            document.getElementById('gameover-message').textContent = result.message || '';
-            modal.classList.remove('hidden');
-            modal.classList.add('flex');
         }
 
         function hasActiveOpponent() {
@@ -1759,6 +1776,15 @@
                 // Bersihkan tampilan chat di mode lokal
                 chatMessages.innerHTML = '<div class="text-center text-neutral-500 py-4">Belum ada pesan.</div>';
                 hasChatStarted = false;
+            }
+            initGame();
+            if (db && (myRole === 'w' || myRole === 'b')) {
+                pushGameStateToCloud();
+            }
+        }
+
+        document.getElementById('btn-reset').addEventListener('click', requestRestart);
+
         document.getElementById('btn-modal-view-board').addEventListener('click', () => {
             hasDismissedGameOver = true;
             const modal = document.getElementById('gameover-modal');
