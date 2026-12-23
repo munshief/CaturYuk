@@ -1631,6 +1631,12 @@
             if (isMove && myRole !== expectedTurn) {
                 console.warn('Sinkronisasi langkah dibatalkan: bukan giliran pemain ini.');
                 return;
+        function pushGameStateToCloud(isMove = false, isBotMove = false) {
+            if (!db || myRole === 'spectator' || myRole === 'local') return;
+            const expectedTurn = turn === 'w' ? 'b' : 'w';
+            if (isMove && !isBotMove && myRole !== expectedTurn) {
+                console.warn('Sinkronisasi langkah dibatalkan: bukan giliran pemain ini.');
+                return;
             }
             const statePayload = {
                 board: JSON.stringify(board),
@@ -1648,16 +1654,10 @@
                 timerStarted,
                 lastTimerSync: Date.now()
             };
-            runTransaction(roomRef, current => {
-                const existing = current || {};
-                if (isMove && existing.board && existing.turn !== expectedTurn) return;
-                return { ...existing, ...statePayload };
-            }).then(result => {
-                if (isMove && !result.committed) showChatToast('Langkah tidak tersinkron', 'Posisi di server sudah berubah. Muat ulang meja untuk menyamakan permainan.');
-            }).catch(err => console.error('Sync gagal:', err));
+            update(roomRef, statePayload).catch(err => console.error('Sync gagal:', err));
         }
 
-        function executeMove(fromR, fromC, moveObj, promotionType = null) {
+        function executeMove(fromR, fromC, moveObj, promotionType = null, isBotMove = false) {
             const movingPiece = board?.[fromR]?.[fromC];
             if (!movingPiece || movingPiece.color !== turn || !moveObj || board?.[moveObj.r]?.[moveObj.c]?.type === 'k') return;
             if (!getLegalMoves(fromR, fromC).some(m => m.r === moveObj.r && m.c === moveObj.c && Boolean(m.isCastle) === Boolean(moveObj.isCastle) && Boolean(m.isEnPassant) === Boolean(moveObj.isEnPassant))) return;
@@ -1769,7 +1769,7 @@
                 }
                 showGameOverModal(gameResult, 1800);
             }
-            pushGameStateToCloud(true);
+            pushGameStateToCloud(true, isBotMove);
             scheduleBotMove();
         }
 
@@ -1779,11 +1779,12 @@
             const clickedMove = legalMoves.find(m => m.r === r && m.c === c);
             if (selectedSq && clickedMove) {
                 const p = board[selectedSq.r][selectedSq.c];
-                if (!canMoveColor(p.color)) return;
-                if (p.type === 'p' && (r === 0 || r === 7)) {
-                    openPromotionModal(selectedSq.r, selectedSq.c, clickedMove, p.color);
-                    return;
-                }
+                const pick = bestMoves[Math.floor(Math.random() * bestMoves.length)];
+                const p = board[pick.fromR][pick.fromC];
+                const promo = p && p.type === 'p' && (pick.move.r === 0 || pick.move.r === 7) ? 'q' : null;
+                executeMove(pick.fromR, pick.fromC, pick.move, promo, true);
+            }, 500);
+        }
                 executeMove(selectedSq.r, selectedSq.c, clickedMove);
                 return;
             }
