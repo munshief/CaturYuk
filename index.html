@@ -560,9 +560,14 @@
             <div class="text-4xl text-white">🔄</div>
             <h2 id="reset-confirm-title" class="font-serif-title text-2xl font-bold text-white">Mulai Ulang?</h2>
             <p id="reset-confirm-message" class="text-xs text-neutral-300 leading-relaxed"></p>
-            <div class="flex gap-2 w-full mt-2">
-                <button id="btn-reset-cancel" class="flex-1 py-2.5 rounded-xl text-xs font-medium bg-white/5 hover:bg-white/10 text-neutral-300 border border-white/15">Batal</button>
-                <button id="btn-reset-proceed" class="btn-elegant flex-1 py-2.5 rounded-xl text-xs font-semibold bg-amber-500/20 border-amber-400/50 text-amber-100">Ya, Mulai Ulang</button>
+            <div class="flex flex-col gap-2 w-full mt-2">
+                <div class="flex gap-2 w-full">
+                    <button id="btn-reset-cancel" class="flex-1 py-2.5 rounded-xl text-xs font-medium bg-white/5 hover:bg-white/10 text-neutral-300 border border-white/15">Batal</button>
+                    <button id="btn-reset-proceed" class="btn-elegant flex-1 py-2.5 rounded-xl text-xs font-semibold bg-amber-500/20 border-amber-400/50 text-amber-100">Ya, Mulai Ulang</button>
+                </div>
+                <button id="btn-reset-leave-table" class="w-full py-2 rounded-xl text-xs font-semibold bg-red-600/20 hover:bg-red-600/30 text-red-200 border border-red-400/40 transition-colors">
+                    🚪 Tinggalkan Meja
+                </button>
             </div>
         </div>
     </div>
@@ -615,9 +620,14 @@
             <h2 id="gameover-title" class="font-serif-title text-3xl font-bold text-white">Skakmat!</h2>
             <p id="gameover-winner" class="text-sm font-semibold text-amber-300"></p>
             <p id="gameover-message" class="text-xs text-neutral-300 leading-relaxed"></p>
-            <button id="btn-modal-reset" class="btn-elegant w-full py-2.5 rounded-xl text-xs font-semibold bg-amber-500/20 border-amber-400/50 text-amber-100 mt-2">
-                Ulang Permainan
-            </button>
+            <div class="flex flex-col gap-2 w-full mt-2">
+                <button id="btn-modal-reset" class="btn-elegant w-full py-2.5 rounded-xl text-xs font-semibold bg-amber-500/20 border-amber-400/50 text-amber-100">
+                    🔄 Ulang Permainan
+                </button>
+                <button id="btn-modal-leave-table" class="w-full py-2 rounded-xl text-xs font-semibold bg-red-600/20 hover:bg-red-600/30 text-red-200 border border-red-400/40 transition-colors">
+                    🚪 Tinggalkan Meja
+                </button>
+            </div>
         </div>
     </div>
 
@@ -1523,29 +1533,39 @@
             if (myRole === 'spectator') return;
             const oppOnline = hasActiveOpponent();
             const amInCheck = (myRole === 'w' || myRole === 'b') && isInCheck(board, myRole);
-            const willResign = !isGameOver && history.length > 0 && oppOnline && !amInCheck;
 
             if (!oppOnline) {
                 resetConfirmTitle.textContent = isGameOver ? 'Ulang Permainan?' : 'Mulai Ulang Permainan?';
-                resetConfirmMessage.textContent = 'Permainan akan direset kembali ke posisi awal.';
+                resetConfirmMessage.textContent = 'Permainan akan langsung direset kembali ke posisi awal.';
                 btnResetProceed.textContent = 'Ya, Mulai Ulang';
             } else if (isGameOver) {
                 resetConfirmTitle.textContent = 'Ulang Permainan?';
-                resetConfirmMessage.textContent = 'Permintaan mulai ulang akan dikirim ke lawan. Permainan baru dimulai setelah lawan menyetujui.';
-                btnResetProceed.textContent = 'Kirim Permintaan';
+                resetConfirmMessage.textContent = 'Kedua pemain tetap duduk di meja ini dan warna bidak akan ditukar otomatis.';
+                btnResetProceed.textContent = 'Main Lagi';
             } else if (amInCheck) {
-                resetConfirmTitle.textContent = 'Minta Mulai Ulang?';
-                resetConfirmMessage.textContent = 'Anda sedang dalam posisi skak. Permintaan mulai ulang memerlukan persetujuan lawan.';
-                btnResetProceed.textContent = 'Kirim Permintaan';
+                resetConfirmTitle.textContent = 'Mulai Ulang?';
+                resetConfirmMessage.textContent = 'Permainan akan langsung diulang di meja ini dengan bertukar warna.';
+                btnResetProceed.textContent = 'Ya, Mulai Ulang';
             } else {
                 resetConfirmTitle.textContent = 'Menyerah & Mulai Ulang?';
-                resetConfirmMessage.textContent = 'Jika Anda memulai ulang saat pertandingan berlangsung (tidak dalam posisi skak), Anda dianggap menyerah dan memerlukan persetujuan lawan.';
-                btnResetProceed.textContent = 'Menyerah & Minta Ulang';
+                resetConfirmMessage.textContent = 'Permainan akan langsung diulang di meja ini dengan kedua pemain tetap duduk, atau pilih Tinggalkan Meja untuk mencari lawan lain.';
+                btnResetProceed.textContent = 'Ulang di Meja Ini';
             }
 
             resetConfirmModal.classList.remove('hidden');
             resetConfirmModal.classList.add('flex');
-            btnResetProceed.dataset.willResign = willResign ? '1' : '0';
+        }
+
+        async function leaveTable() {
+            try {
+                if (db && (myRole === 'w' || myRole === 'b')) {
+                    const seatKey = myRole === 'w' ? 'white' : 'black';
+                    await remove(ref(db, `rooms/${roomId}/players/${seatKey}`)).catch(() => {});
+                    await remove(ref(db, `rooms/${roomId}/presence/${myPlayerId}`)).catch(() => {});
+                }
+            } finally {
+                window.location.search = `?room=${encodeURIComponent(createNewRoomId('meja'))}`;
+            }
         }
 
         btnResetCancel.addEventListener('click', () => {
@@ -1556,42 +1576,11 @@
         btnResetProceed.addEventListener('click', () => {
             resetConfirmModal.classList.add('hidden');
             resetConfirmModal.classList.remove('flex');
-
-            if (!hasActiveOpponent()) {
-                swapSidesAndRestart();
-                return;
-            }
-
-            const willResign = btnResetProceed.dataset.willResign === '1';
-            if (willResign && !isGameOver) {
-                isGameOver = true;
-                const oppColor = myRole === 'w' ? 'b' : 'w';
-                const oppLabel = oppColor === 'w' ? 'Putih' : 'Hitam';
-                const oppName = playerNames[oppColor] && playerNames[oppColor] !== 'Menunggu...'
-                    ? `${playerNames[oppColor]} (${oppLabel})`
-                    : oppLabel;
-                gameResult = {
-                    icon: '🏳️',
-                    title: 'Menyerah',
-                    winner: `${oppName} Menang!`,
-                    message: `${myName || 'Lawan'} memilih menyerah dan meminta mulai ulang permainan.`
-                };
-                showGameOverModal(gameResult);
-                pushGameStateToCloud();
-            }
-
-            if (resetRequestRef) {
-                set(resetRequestRef, {
-                    fromUid: myPlayerId,
-                    fromName: myName || 'Lawan',
-                    fromRole: myRole,
-                    resigned: willResign,
-                    status: 'pending',
-                    ts: Date.now()
-                });
-                showChatToast('Permintaan Terkirim', 'Menunggu persetujuan lawan untuk mulai ulang...');
-            }
+            swapSidesAndRestart();
         });
+
+        document.getElementById('btn-reset-leave-table').addEventListener('click', leaveTable);
+        document.getElementById('btn-modal-leave-table').addEventListener('click', leaveTable);
 
         btnOppResetDecline.addEventListener('click', () => {
             oppResetModal.classList.add('hidden');
