@@ -2285,6 +2285,7 @@
                         hasDismissedGameOver = false;
                         document.getElementById('gameover-modal')?.classList.add('hidden');
                         document.getElementById('gameover-modal')?.classList.remove('flex');
+                        if (isBotEnabled) scheduleBotMove();
                     }
                 });
 
