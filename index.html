@@ -238,12 +238,33 @@
         }
 
         @media (max-width: 640px) {
+            .notch-dock {
+                right: auto;
+                left: 50%;
+                top: auto;
+                bottom: 12px;
+                transform: translateX(-50%);
+                border-right: 1px solid rgba(255, 255, 255, 0.22);
+                border-radius: 18px;
+                padding: 0.35rem 0.6rem;
+                box-shadow: 0 -6px 25px rgba(0, 0, 0, 0.65);
+            }
+            .notch-dock.collapsed {
+                transform: translate(-50%, calc(100% - 20px));
+            }
+            #btn-toggle-notch {
+                display: none;
+            }
+            .notch-dock > div {
+                flex-direction: row;
+                padding-right: 0;
+            }
             .floating-panel {
                 right: 12px;
                 left: 12px;
                 width: auto !important;
                 top: auto;
-                bottom: 16px;
+                bottom: 78px;
                 transform: translateY(16px) scale(0.98);
             }
             .floating-panel.open {
