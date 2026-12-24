@@ -465,12 +465,62 @@
         firebase.initializeApp(firebaseConfig);
         const db = firebase.database();
 
+        // --- 1B. Manajemen Penyimpanan Sesi (Persistensi saat Refresh) ---
+        const SESSION_KEY = 'caturYuk_lastSession_v1';
+
+        function getOrCreateUserId() {
+            try {
+                let uid = localStorage.getItem('caturYuk_userId');
+                if (!uid) {
+                    uid = 'u_' + Math.random().toString(36).substring(2, 10);
+                    localStorage.setItem('caturYuk_userId', uid);
+                }
+                return uid;
+            } catch (e) {
+                return 'u_' + Math.random().toString(36).substring(2, 10);
+            }
+        }
+
+        function saveActiveSession() {
+            try {
+                const payload = {
+                    isBotMode: isBotMode,
+                    roomId: currentRoomId,
+                    userId: currentUser.id,
+                    userName: currentUser.name,
+                    role: currentUser.role,
+                    fen: game.fen(),
+                    lastMove: lastMoveObj,
+                    history: isBotMode ? localMoveHistory : [],
+                    updatedAt: Date.now()
+                };
+                localStorage.setItem(SESSION_KEY, JSON.stringify(payload));
+            } catch (e) {
+                console.warn('Gagal menyimpan sesi:', e);
+            }
+        }
+
+        function loadActiveSession() {
+            try {
+                const raw = localStorage.getItem(SESSION_KEY);
+                return raw ? JSON.parse(raw) : null;
+            } catch (e) {
+                return null;
+            }
+        }
+
+        function clearActiveSession() {
+            try {
+                localStorage.removeItem(SESSION_KEY);
+            } catch (e) {}
+        }
+
         // --- 2. State Aplikasi ---
         const game = new Chess();
         let currentRoomId = null;
         let roomRef = null;
         let currentUser = {
-            id: 'u_' + Math.random().toString(36).substring(2, 10),
+            id: getOrCreateUserId(),
             name: '',
             role: 'spectator'
         };
@@ -576,10 +626,129 @@
                 boot.style.opacity = '0';
                 setTimeout(() => {
                     boot.classList.add('hidden');
-                    openLobby();
+                    tryRestoreLastSession();
                 }, 480);
             }, 1400);
         });
+
+        function tryRestoreLastSession() {
+            const saved = loadActiveSession();
+            if (!saved) {
+                openLobby();
+                return;
+            }
+            if (saved.userName) {
+                const nameInput = document.getElementById('playerNameInput');
+                if (nameInput) nameInput.value = saved.userName;
+                currentUser.name = saved.userName;
+            }
+            if (saved.isBotMode) {
+                restoreBotGame(saved);
+            } else if (saved.roomId) {
+                restoreOnlineRoom(saved);
+            } else {
+                openLobby();
+            }
+        }
+
+        function restoreBotGame(saved) {
+            currentUser.name = saved.userName || 'Pemain';
+            currentUser.role = saved.role || 'w';
+            isBotMode = true;
+            isBotThinking = false;
+            if (botMoveTimer) { clearTimeout(botMoveTimer); botMoveTimer = null; }
+            roomRef = null;
+            currentRoomId = 'BOT-AI';
+            lastGameOverState = null;
+            localMoveHistory = Array.isArray(saved.history) ? saved.history : [];
+            lastMoveObj = saved.lastMove || null;
+            selectedSquare = null;
+            validMoveObjects = [];
+
+            if (saved.fen) {
+                const loaded = game.load(saved.fen);
+                if (!loaded) game.reset();
+            } else {
+                game.reset();
+            }
+
+            playersData = {
+                w: { id: currentUser.id, name: currentUser.name, online: true },
+                b: { id: 'bot_ai', name: 'Bot AI Master', online: true }
+            };
+
+            document.getElementById('infoRoomId').textContent = 'Mode: Lawan Bot AI Master';
+            document.getElementById('lobbyOverlay').classList.add('hidden');
+            document.getElementById('resetGameBtn').classList.remove('hidden');
+            document.getElementById('callBtn').classList.add('hidden');
+            document.getElementById('takeSeatBtn').classList.add('hidden');
+            renderBoard();
+            updateGameStatus(localMoveHistory);
+            updateMoveHistory(localMoveHistory);
+            showToast('Kembali ke permainan Bot AI terakhir Anda');
+
+            if (!game.game_over() && game.turn() !== currentUser.role) {
+                scheduleBotMove();
+            }
+        }
+
+        function restoreOnlineRoom(saved) {
+            currentUser.id = saved.userId || currentUser.id;
+            currentUser.name = saved.userName || 'Pemain';
+            currentRoomId = saved.roomId;
+            roomRef = db.ref(`rooms/${currentRoomId}`);
+            isBotMode = false;
+            lastGameOverState = null;
+
+            roomRef.once('value', (snap) => {
+                const roomData = snap.val();
+                if (!roomData) {
+                    clearActiveSession();
+                    showToast('Meja sebelumnya sudah tidak aktif');
+                    openLobby();
+                    return;
+                }
+
+                const p = roomData.players || {};
+                if (p.w && p.w.id === currentUser.id) {
+                    currentUser.role = 'w';
+                } else if (p.b && p.b.id === currentUser.id) {
+                    currentUser.role = 'b';
+                } else if (saved.role === 'w' && (!p.w || !p.w.online)) {
+                    currentUser.role = 'w';
+                } else if (saved.role === 'b' && (!p.b || !p.b.online)) {
+                    currentUser.role = 'b';
+                } else {
+                    currentUser.role = 'spectator';
+                }
+
+                document.getElementById('infoRoomId').textContent = `Meja: #${currentRoomId}`;
+                document.getElementById('lobbyOverlay').classList.add('hidden');
+
+                if (currentUser.role === 'w' || currentUser.role === 'b') {
+                    const pRef = roomRef.child(`players/${currentUser.role}`);
+                    pRef.set({ id: currentUser.id, name: currentUser.name, online: true });
+                    pRef.onDisconnect().update({ online: false });
+                    document.getElementById('resetGameBtn').classList.remove('hidden');
+                    document.getElementById('callBtn').classList.remove('hidden');
+                    document.getElementById('takeSeatBtn').classList.add('hidden');
+                } else {
+                    const sRef = roomRef.child(`spectators/${currentUser.id}`);
+                    sRef.set({ name: currentUser.name });
+                    sRef.onDisconnect().remove();
+                    document.getElementById('resetGameBtn').classList.add('hidden');
+                    document.getElementById('callBtn').classList.add('hidden');
+                }
+
+                saveActiveSession();
+                setupRoomListeners();
+                listenToChat();
+                listenToCalls();
+                showToast(`Kembali ke Meja #${currentRoomId}`);
+            }, () => {
+                openLobby();
+            });
+        }
 
         window.togglePanel = function(id) {
             const panel = document.getElementById(id);
@@ -623,9 +792,9 @@
         window.handleLeaveClick = function() {
             const oppRole = currentUser.role === 'w' ? 'b' : 'w';
             const hasOpponent = (currentUser.role === 'w' || currentUser.role === 'b') && playersData[oppRole] && playersData[oppRole].online !== false;
-            const gameActive = !game.game_over() && game.history().length > 0 && !lastGameOverState;
+            const gameActive = !game.game_over() && (isBotMode ? localMoveHistory.length > 0 : game.history().length > 0) && !lastGameOverState;
 
-            if (hasOpponent && gameActive) {
+            if (!isBotMode && hasOpponent && gameActive) {
                 document.getElementById('leaveConfirmModal').classList.remove('hidden');
             } else {
                 openLobby();
@@ -648,6 +817,7 @@
         };
 
         window.openLobby = function() {
+            clearActiveSession();
             document.getElementById('gameOverModal').classList.add('hidden');
             if (botMoveTimer) {
                 clearTimeout(botMoveTimer);
@@ -764,6 +934,7 @@
             }
             currentUser.name = nameVal;
             currentRoomId = rid;
+            isBotMode = false;
             roomRef = db.ref(`rooms/${rid}`);
             document.getElementById('infoRoomId').textContent = `Meja: #${rid}`;
             document.getElementById('lobbyOverlay').classList.add('hidden');
@@ -805,6 +976,7 @@
                     sendSystemMessage(`${currentUser.name} ikut menonton.`);
                 }
 
+                saveActiveSession();
                 setupRoomListeners();
                 listenToChat();
                 listenToCalls();
@@ -818,12 +990,14 @@
                     if (playersData.w && playersData.w.id === currentUser.id && currentUser.role !== 'w') {
                         currentUser.role = 'w';
                         roomRef.child('players/w').onDisconnect().update({ online: false });
+                        saveActiveSession();
                         showToast('Giliran warna ditukar: Anda sekarang Putih ♔');
                         renderBoard();
                         listenToCalls();
                     } else if (playersData.b && playersData.b.id === currentUser.id && currentUser.role !== 'b') {
                         currentUser.role = 'b';
                         roomRef.child('players/b').onDisconnect().update({ online: false });
+                        saveActiveSession();
                         showToast('Giliran warna ditukar: Anda sekarang Hitam ♚');
                         renderBoard();
                         listenToCalls();
@@ -860,6 +1034,7 @@
                 }
                 selectedSquare = null;
                 validMoveObjects = [];
+                saveActiveSession();
                 renderBoard();
                 updateGameStatus(state && state.history ? state.history : []);
                 updateMoveHistory(state && state.history ? state.history : []);
@@ -952,6 +1127,7 @@
                 pRef.set({ id: currentUser.id, name: currentUser.name, online: true });
                 pRef.onDisconnect().update({ online: false });
 
+                saveActiveSession();
                 document.getElementById('takeSeatBtn').classList.add('hidden');
                 document.getElementById('resetGameBtn').classList.remove('hidden');
                 document.getElementById('callBtn').classList.remove('hidden');
@@ -1156,6 +1332,7 @@
             if (isBotMode) {
                 lastMoveObj = { from, to, flags: move.flags, san: move.san };
                 localMoveHistory.push(move.san);
+                saveActiveSession();
                 playMoveSound(move);
                 if (move.flags.includes('k')) showToast('Rokade Pendek (Kingside Castling) O-O');
                 if (move.flags.includes('q')) showToast('Rokade Panjang (Queenside Castling) O-O-O');
@@ -1368,6 +1545,7 @@
                 b: { id: 'bot_ai', name: 'Bot AI Master', online: true }
             };
 
+            saveActiveSession();
             document.getElementById('infoRoomId').textContent = 'Mode: Lawan Bot AI Master';
             document.getElementById('lobbyOverlay').classList.add('hidden');
             document.getElementById('resetGameBtn').classList.remove('hidden');
@@ -1396,6 +1574,7 @@
                         if (applied) {
                             lastMoveObj = { from: applied.from, to: applied.to, flags: applied.flags, san: applied.san };
                             localMoveHistory.push(applied.san);
+                            saveActiveSession();
                             playMoveSound(applied);
                             renderBoard();
                             updateGameStatus(localMoveHistory);
