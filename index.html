@@ -316,7 +316,7 @@
     </div>
 
     <!-- MAIN GAME AREA (Full Screen Papan Catur + Space Bawah) -->
-    <div id="gameContainer" class="w-full h-full flex flex-col items-center justify-between px-2 pt-2 pb-20 sm:pb-24">
+    <div id="gameContainer" class="w-full h-full flex flex-col items-center justify-center px-2 pt-10 pb-20 sm:pb-24">
         <!-- Floating Brand Badge -->
         <div class="fixed top-2.5 left-3 z-30 pointer-events-none flex items-center gap-1.5 px-2.5 py-1 rounded-full glass-panel opacity-85">
             <svg class="w-3.5 h-3.5 text-white" viewBox="0 0 24 24" fill="currentColor">
@@ -326,7 +326,7 @@
         </div>
 
         <!-- Info Pemain Lawan (Atas) -->
-        <div class="w-full max-w-[min(96vw,calc(100vh-185px))] flex items-center justify-between px-2.5 py-1.5 glass-panel rounded-2xl mb-1.5 gap-2">
+        <div class="w-full max-w-[min(96vw,calc(100vh-195px),600px)] flex items-center justify-between px-2.5 py-1.5 glass-panel rounded-2xl mb-1.5 gap-2">
             <div class="flex items-center gap-2 min-w-0">
                 <span id="topStatusDot" class="w-2.5 h-2.5 rounded-full bg-neutral-500 flex-shrink-0" title="Offline"></span>
                 <div class="min-w-0">
@@ -345,14 +345,14 @@
         </div>
 
         <!-- Papan Catur Tengah -->
-        <div class="relative flex items-center justify-center flex-1 w-full">
-            <div id="boardWrapper" class="relative aspect-square w-[min(96vw,calc(100vh-185px))] max-w-[600px]">
+        <div class="relative flex items-center justify-center w-full">
+            <div id="boardWrapper" class="relative aspect-square w-[min(96vw,calc(100vh-195px))] max-w-[600px]">
                 <div id="chessBoard"></div>
             </div>
         </div>
 
         <!-- Info Pemain Kita (Bawah) -->
-        <div class="w-full max-w-[min(96vw,calc(100vh-185px))] flex items-center justify-between px-2.5 py-1.5 glass-panel rounded-2xl mt-1.5 gap-2">
+        <div class="w-full max-w-[min(96vw,calc(100vh-195px),600px)] flex items-center justify-between px-2.5 py-1.5 glass-panel rounded-2xl mt-1.5 gap-2">
             <div class="flex items-center gap-2 min-w-0">
                 <span id="bottomStatusDot" class="w-2.5 h-2.5 rounded-full bg-neutral-500 flex-shrink-0" title="Offline"></span>
                 <div class="min-w-0">
