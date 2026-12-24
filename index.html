@@ -387,6 +387,9 @@
             <button id="takeSeatBtn" onclick="attemptTakeSeat()" class="hidden px-3 h-10 rounded-full bg-white text-black text-xs font-bold flex items-center gap-1.5 hover:bg-neutral-200 transition" title="Ambil Kursi Kosong">
                 <i data-lucide="armchair" class="w-4 h-4"></i> <span>Main</span>
             </button>
+            <button id="inviteBtn" onclick="openInviteModal()" class="hidden w-10 h-10 rounded-full flex items-center justify-center hover:bg-white/20 transition relative" title="Undang Pemain Online">
+                <i data-lucide="user-plus" class="w-4 h-4"></i>
+            </button>
             <button id="resetGameBtn" class="hidden w-10 h-10 rounded-full flex items-center justify-center hover:bg-white/20 transition" title="Ulangi / Remis / Menyerah">
                 <i data-lucide="rotate-ccw" class="w-4 h-4"></i>
             </button>
@@ -535,6 +538,40 @@
         </div>
     </div>
 
+    <!-- MODAL UNDANG PEMAIN ONLINE -->
+    <div id="inviteModal" class="hidden fixed inset-0 bg-black/75 backdrop-blur-sm z-[155] flex items-center justify-center p-4">
+        <div class="glass-panel rounded-3xl p-5 w-full max-w-sm max-h-[80vh] flex flex-col">
+            <div class="flex items-center justify-between mb-3">
+                <div>
+                    <h3 class="text-sm font-bold text-white">Undang Pemain Online</h3>
+                    <p class="text-[10px] text-neutral-400">Hanya pemain yang belum punya lawan</p>
+                </div>
+                <button onclick="closeModal('inviteModal')" class="w-7 h-7 rounded-full hover:bg-white/15 flex items-center justify-center">
+                    <i data-lucide="x" class="w-4 h-4"></i>
+                </button>
+            </div>
+            <button onclick="inviteRandomPlayer()" class="w-full py-2.5 mb-3 bg-white hover:bg-neutral-200 text-black text-xs font-bold rounded-xl transition flex items-center justify-center gap-2">
+                <i data-lucide="shuffle" class="w-4 h-4"></i> Undang Acak
+            </button>
+            <div id="onlinePlayersList" class="flex-1 overflow-y-auto space-y-2 pr-1 min-h-[120px]">
+                <div class="text-center text-xs text-neutral-400 py-6">Memuat daftar pemain...</div>
+            </div>
+        </div>
+    </div>
+
+    <!-- MODAL UNDANGAN MASUK -->
+    <div id="incomingInviteModal" class="hidden fixed inset-0 bg-black/75 backdrop-blur-sm z-[165] flex items-center justify-center p-4">
+        <div class="glass-panel rounded-3xl p-5 max-w-xs w-full text-center border border-white/25">
+            <div class="text-3xl mb-2">♟️</div>
+            <h3 class="text-base font-bold text-white mb-1">Undangan Bermain</h3>
+            <p id="incomingInviteText" class="text-xs text-neutral-300 mb-4">Seseorang mengundang Anda bermain.</p>
+            <div class="flex gap-2">
+                <button onclick="respondInvite(false)" class="flex-1 py-2.5 bg-white/10 hover:bg-white/20 text-white text-xs font-semibold rounded-xl transition">Tolak</button>
+                <button onclick="respondInvite(true)" class="flex-1 py-2.5 bg-white hover:bg-neutral-200 text-black text-xs font-bold rounded-xl transition">Terima & Main</button>
+            </div>
+        </div>
+    </div>
+
     <script>
         // --- 1. Konfigurasi Firebase ---
         const firebaseConfig = {
@@ -631,6 +668,12 @@
         let isBotThinking = false;
         let botMoveTimer = null;
         let localMoveHistory = [];
+
+        // State Kehadiran & Undangan Pemain
+        let currentPresenceStatus = 'lobby';
+        let availableOnlinePlayers = [];
+        let pendingIncomingInvite = null;
+        let isSwappingColors = false;
 
         // Web Audio API (Suara Bidak Dihambur & Langkah Kayu)
         let audioCtx = null;
@@ -939,6 +982,17 @@
             promoBtns.forEach((btn, idx) => {
                 btn.innerHTML = getPieceSvg(promoTypes[idx]);
             });
+            listenToIncomingInvites();
+            const nameInput = document.getElementById('playerNameInput');
+            if (nameInput) {
+                nameInput.addEventListener('input', () => {
+                    const val = nameInput.value.trim();
+                    if (val) {
+                        currentUser.name = val;
+                        updatePresence(currentPresenceStatus);
+                    }
+                });
+            }
             playPiecesScatterSound();
             setTimeout(() => {
                 const boot = document.getElementById('bootScreen');
@@ -1071,6 +1125,7 @@
                 setupRoomListeners();
                 listenToChat();
                 listenToCalls();
+                updatePresence(currentUser.role === 'spectator' ? 'spectating' : 'alone');
                 showToast(`Kembali ke Meja #${currentRoomId}`);
             }, () => {
                 openLobby();
@@ -1170,6 +1225,8 @@
                 cleanupRoomIfEmpty(roomRef);
             }
             endCallCleanup();
+            document.getElementById('inviteBtn').classList.add('hidden');
+            updatePresence('lobby');
             document.getElementById('lobbyOverlay').classList.remove('hidden');
             loadRoomList();
         };
@@ -1325,6 +1382,7 @@
                 setupRoomListeners();
                 listenToChat();
                 listenToCalls();
+                updatePresence(currentUser.role === 'spectator' ? 'spectating' : 'alone');
             });
         };
 
@@ -1457,6 +1515,23 @@
                     takeSeatBtn.classList.remove('hidden');
                 } else {
                     takeSeatBtn.classList.add('hidden');
+                }
+            }
+
+            // Tombol Undang & Status Kehadiran (hanya saat belum ada lawan di meja)
+            const oppRole = currentUser.role === 'w' ? 'b' : 'w';
+            const isPlayerRole = currentUser.role === 'w' || currentUser.role === 'b';
+            const hasOnlineOpp = isPlayerRole && playersData[oppRole] && playersData[oppRole].online === true;
+
+            const inviteBtn = document.getElementById('inviteBtn');
+            if (inviteBtn) {
+                inviteBtn.classList.toggle('hidden', isBotMode || !isPlayerRole || hasOnlineOpp);
+            }
+            if (!isBotMode && currentRoomId) {
+                if (isPlayerRole) {
+                    updatePresence(hasOnlineOpp ? 'playing' : 'alone');
+                } else {
+                    updatePresence('spectating');
                 }
             }
 
@@ -1929,7 +2004,9 @@
             document.getElementById('lobbyOverlay').classList.add('hidden');
             document.getElementById('resetGameBtn').classList.remove('hidden');
             document.getElementById('callBtn').classList.add('hidden');
+            document.getElementById('inviteBtn').classList.add('hidden');
             document.getElementById('takeSeatBtn').classList.add('hidden');
+            updatePresence('playing');
             renderBoard();
             updateGameStatus(localMoveHistory);
             updateMoveHistory(localMoveHistory);
@@ -2026,6 +2103,8 @@
         }
 
         function swapColorsAndReset() {
+            if (isSwappingColors || !roomRef) return;
+            isSwappingColors = true;
             roomRef.child('players').once('value', (snap) => {
                 const p = snap.val() || {};
                 const oldW = p.w || null;
@@ -2047,8 +2126,10 @@
                         lastTurnTimestamp: null
                     });
                     sendSystemMessage('Sesi baru dimulai — warna bidak otomatis ditukar!');
+                }).finally(() => {
+                    setTimeout(() => { isSwappingColors = false; }, 600);
                 });
-            });
+            }, () => { isSwappingColors = false; });
         }
 
         window.rematchGame = function() {
@@ -2059,11 +2140,12 @@
             if (currentUser.role === 'spectator') return;
             const oppRole = currentUser.role === 'w' ? 'b' : 'w';
             const hasOpponent = playersData[oppRole] && playersData[oppRole].online !== false;
-            if (hasOpponent && !game.game_over() && !lastGameOverState) {
-                document.getElementById('actionRequestModal').classList.remove('hidden');
+            document.getElementById('gameOverModal').classList.add('hidden');
+            if (hasOpponent) {
+                // Sama seperti "Minta Mulai Ulang" agar tidak terjadi reset & tukar warna ganda
+                sendGameRequest('restart');
                 return;
             }
-            document.getElementById('gameOverModal').classList.add('hidden');
             swapColorsAndReset();
         };
 
@@ -2348,6 +2430,127 @@
             }
             lucide.createIcons();
         }
+
+        // --- 9. Sistem Kehadiran Online & Undang Pemain ---
+        function updatePresence(status) {
+            currentPresenceStatus = status;
+            if (!currentUser.id) return;
+            const displayName = currentUser.name || document.getElementById('playerNameInput')?.value.trim() || 'Pemain';
+            const pRef = db.ref(`presence/${currentUser.id}`);
+            pRef.set({
+                id: currentUser.id,
+                name: displayName,
+                status: status, // 'lobby' | 'spectating' | 'alone' | 'playing'
+                roomId: (status === 'lobby' || isBotMode) ? null : currentRoomId,
+                updatedAt: firebase.database.ServerValue.TIMESTAMP
+            });
+            pRef.onDisconnect().remove();
+        }
+
+        window.openInviteModal = function() {
+            const modal = document.getElementById('inviteModal');
+            const listEl = document.getElementById('onlinePlayersList');
+            modal.classList.remove('hidden');
+            listEl.innerHTML = '<div class="text-center text-xs text-neutral-400 py-6">Memuat daftar pemain...</div>';
+
+            db.ref('presence').once('value', (snap) => {
+                const all = snap.val() || {};
+                const eligible = Object.values(all).filter(p =>
+                    p &&
+                    p.id !== currentUser.id &&
+                    p.status !== 'playing' &&
+                    p.roomId !== currentRoomId
+                );
+                availableOnlinePlayers = eligible;
+                if (eligible.length === 0) {
+                    listEl.innerHTML = '<div class="text-center text-xs text-neutral-400 py-6">Belum ada pemain online yang tersedia saat ini.</div>';
+                    return;
+                }
+                const statusLabel = {
+                    lobby: 'Di Lobi',
+                    spectating: 'Sedang Menonton',
+                    alone: 'Sendiri di Meja'
+                };
+                listEl.innerHTML = '';
+                eligible.forEach(p => {
+                    const row = document.createElement('div');
+                    row.className = 'p-2.5 rounded-2xl bg-white/5 border border-white/10 flex items-center justify-between gap-2';
+                    row.innerHTML = `
+                        <div class="min-w-0">
+                            <div class="text-xs font-bold text-white truncate">${escapeHtml(p.name || 'Pemain')}</div>
+                            <div class="text-[10px] text-emerald-400">${statusLabel[p.status] || 'Online'}</div>
+                        </div>
+                        <button onclick="sendInviteTo('${escapeHtml(p.id)}')" class="px-3 py-1.5 bg-white hover:bg-neutral-200 text-black text-[10px] font-bold rounded-lg transition flex-shrink-0">
+                            Undang
+                        </button>
+                    `;
+                    listEl.appendChild(row);
+                });
+            });
+        };
+
+        window.sendInviteTo = function(targetId) {
+            if (!targetId || !currentRoomId || isBotMode) return;
+            const myName = currentUser.name || 'Pemain';
+            db.ref(`invites/${targetId}`).set({
+                fromId: currentUser.id,
+                fromName: myName,
+                roomId: currentRoomId,
+                timeControlSeconds: timeControlSeconds,
+                timestamp: firebase.database.ServerValue.TIMESTAMP
+            }).then(() => {
+                showToast('Undangan berhasil dikirim!');
+                closeModal('inviteModal');
+            });
+        };
+
+        window.inviteRandomPlayer = function() {
+            if (!availableOnlinePlayers || availableOnlinePlayers.length === 0) {
+                showToast('Tidak ada pemain online yang bisa diundang.');
+                return;
+            }
+            const pick = availableOnlinePlayers[Math.floor(Math.random() * availableOnlinePlayers.length)];
+            sendInviteTo(pick.id);
+        };
+
+        function listenToIncomingInvites() {
+            if (!currentUser.id) return;
+            db.ref(`invites/${currentUser.id}`).off();
+            db.ref(`invites/${currentUser.id}`).on('value', (snap) => {
+                const inv = snap.val();
+                if (!inv || !inv.roomId) return;
+                // Abaikan jika sudah sedang bermain melawan orang lain
+                if (currentPresenceStatus === 'playing') {
+                    db.ref(`invites/${currentUser.id}`).remove();
+                    return;
+                }
+                pendingIncomingInvite = inv;
+                const tcText = inv.timeControlSeconds > 0 ? ` (${Math.round(inv.timeControlSeconds / 60)} menit)` : ' (∞)';
+                document.getElementById('incomingInviteText').textContent = `${inv.fromName || 'Pemain'} mengundang Anda bermain di Meja #${inv.roomId}${tcText}.`;
+                document.getElementById('incomingInviteModal').classList.remove('hidden');
+            });
+        }
+
+        window.respondInvite = function(accept) {
+            closeModal('incomingInviteModal');
+            db.ref(`invites/${currentUser.id}`).remove();
+            if (!accept || !pendingIncomingInvite) {
+                pendingIncomingInvite = null;
+                return;
+            }
+            const targetRoomId = pendingIncomingInvite.roomId;
+            pendingIncomingInvite = null;
+            const nameInput = document.getElementById('playerNameInput');
+            if (nameInput && !nameInput.value.trim()) {
+                nameInput.value = currentUser.name || 'Pemain';
+            }
+            if (currentRoomId && currentRoomId !== targetRoomId) {
+                openLobby();
+                setTimeout(() => joinRoom(targetRoomId, 'play'), 150);
+            } else {
+                joinRoom(targetRoomId, 'play');
+            }
+        };
     </script>
 </body>
 </html>
