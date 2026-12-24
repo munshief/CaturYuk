@@ -204,6 +204,26 @@
             opacity: 0.55;
             pointer-events: none;
         }
+        /* Timer Catur Styling */
+        .timer-badge {
+            font-variant-numeric: tabular-nums;
+            transition: all 0.25s ease;
+        }
+        @keyframes criticalPulse {
+            0%, 100% { transform: scale(1); box-shadow: 0 0 10px rgba(239, 68, 68, 0.5); }
+            50% { transform: scale(1.04); box-shadow: 0 0 18px rgba(239, 68, 68, 0.9); }
+        }
+        .timer-critical {
+            background-color: rgba(220, 38, 38, 0.9) !important;
+            color: #ffffff !important;
+            border-color: rgba(248, 113, 113, 0.9) !important;
+            animation: criticalPulse 0.85s ease-in-out infinite;
+        }
+        .timer-warning {
+            background-color: rgba(245, 158, 11, 0.25) !important;
+            color: #fbbf24 !important;
+            border-color: rgba(251, 191, 36, 0.65) !important;
+        }
         /* Custom Scrollbar */
         ::-webkit-scrollbar { width: 4px; }
         ::-webkit-scrollbar-track { background: transparent; }
@@ -245,10 +265,33 @@
             </div>
 
             <!-- Input Nama -->
-            <div class="mb-4">
+            <div class="mb-3">
                 <label class="text-[11px] font-semibold text-neutral-300 uppercase tracking-wider mb-1 block">Nama Anda</label>
                 <input id="playerNameInput" type="text" maxlength="20" placeholder="Masukkan nama panggilan..."
                     class="w-full px-3.5 py-2.5 rounded-xl bg-white/10 border border-white/15 text-sm text-white placeholder-neutral-400 focus:outline-none focus:border-white/50">
+            </div>
+
+            <!-- Pengaturan Waktu Permainan -->
+            <div class="mb-4">
+                <label class="text-[11px] font-semibold text-neutral-300 uppercase tracking-wider mb-1 flex items-center gap-1.5">
+                    <i data-lucide="timer" class="w-3.5 h-3.5"></i> Pengaturan Waktu (Timer)
+                </label>
+                <div class="flex gap-2">
+                    <select id="timeControlSelect" onchange="onTimeControlChange()"
+                        class="flex-1 px-3 py-2 rounded-xl bg-zinc-900 border border-white/15 text-xs text-white focus:outline-none focus:border-white/50">
+                        <option value="0">Tanpa Batas Waktu (∞)</option>
+                        <option value="1">1 Menit (Bullet)</option>
+                        <option value="3">3 Menit (Blitz)</option>
+                        <option value="5">5 Menit (Blitz)</option>
+                        <option value="10" selected>10 Menit (Rapid)</option>
+                        <option value="15">15 Menit (Rapid)</option>
+                        <option value="30">30 Menit (Klasik)</option>
+                        <option value="custom">Kustom (Atur Menit)...</option>
+                    </select>
+                    <input id="customTimeInput" type="number" min="1" max="180" value="10" placeholder="Mnt"
+                        class="hidden w-20 px-2.5 py-2 rounded-xl bg-white/10 border border-white/15 text-xs text-white text-center focus:outline-none focus:border-white/50"
+                        title="Masukkan jumlah menit (1 - 180)">
+                </div>
             </div>
 
             <!-- Tombol Buat Meja Baru -->
@@ -266,7 +309,7 @@
                 <span class="text-[11px] font-semibold text-neutral-300 uppercase tracking-wider">Daftar Meja Aktif</span>
                 <span id="roomCountBadge" class="text-[10px] px-2 py-0.5 rounded-full bg-white/10 text-neutral-300">0 Meja</span>
             </div>
-            <div id="roomListContainer" class="flex-1 overflow-y-auto space-y-2 pr-1 min-h-[120px] max-h-[260px]">
+            <div id="roomListContainer" class="flex-1 overflow-y-auto space-y-2 pr-1 min-h-[120px] max-h-[240px]">
                 <div class="text-center text-xs text-neutral-400 py-8">Memuat daftar meja...</div>
             </div>
         </div>
@@ -283,7 +326,7 @@
         </div>
 
         <!-- Info Pemain Lawan (Atas) -->
-        <div class="w-full max-w-[min(96vw,calc(100vh-185px))] flex items-center justify-between px-2.5 py-1.5 glass-panel rounded-2xl mb-1.5">
+        <div class="w-full max-w-[min(96vw,calc(100vh-185px))] flex items-center justify-between px-2.5 py-1.5 glass-panel rounded-2xl mb-1.5 gap-2">
             <div class="flex items-center gap-2 min-w-0">
                 <span id="topStatusDot" class="w-2.5 h-2.5 rounded-full bg-neutral-500 flex-shrink-0" title="Offline"></span>
                 <div class="min-w-0">
@@ -295,7 +338,10 @@
                     <div id="topCaptured" class="flex items-center flex-wrap min-h-[16px] mt-0.5"></div>
                 </div>
             </div>
-            <div id="turnBadgeTop" class="hidden text-[10px] px-2 py-0.5 rounded-full bg-white text-black font-bold">Giliran</div>
+            <div class="flex items-center gap-1.5 flex-shrink-0">
+                <div id="turnBadgeTop" class="hidden text-[9px] px-2 py-0.5 rounded-full bg-white text-black font-bold">Giliran</div>
+                <div id="topTimer" class="timer-badge px-2.5 py-1 rounded-xl bg-white/10 border border-white/15 text-xs font-mono font-bold text-white min-w-[54px] text-center">∞</div>
+            </div>
         </div>
 
         <!-- Papan Catur Tengah -->
@@ -306,7 +352,7 @@
         </div>
 
         <!-- Info Pemain Kita (Bawah) -->
-        <div class="w-full max-w-[min(96vw,calc(100vh-185px))] flex items-center justify-between px-2.5 py-1.5 glass-panel rounded-2xl mt-1.5">
+        <div class="w-full max-w-[min(96vw,calc(100vh-185px))] flex items-center justify-between px-2.5 py-1.5 glass-panel rounded-2xl mt-1.5 gap-2">
             <div class="flex items-center gap-2 min-w-0">
                 <span id="bottomStatusDot" class="w-2.5 h-2.5 rounded-full bg-neutral-500 flex-shrink-0" title="Offline"></span>
                 <div class="min-w-0">
@@ -318,7 +364,10 @@
                     <div id="bottomCaptured" class="flex items-center flex-wrap min-h-[16px] mt-0.5"></div>
                 </div>
             </div>
-            <div id="turnBadgeBottom" class="hidden text-[10px] px-2 py-0.5 rounded-full bg-white text-black font-bold">Giliran</div>
+            <div class="flex items-center gap-1.5 flex-shrink-0">
+                <div id="turnBadgeBottom" class="hidden text-[9px] px-2 py-0.5 rounded-full bg-white text-black font-bold">Giliran</div>
+                <div id="bottomTimer" class="timer-badge px-2.5 py-1 rounded-xl bg-white/10 border border-white/15 text-xs font-mono font-bold text-white min-w-[54px] text-center">∞</div>
+            </div>
         </div>
     </div>
 
@@ -363,17 +412,21 @@
             <div id="gameStatusText" class="text-xs font-semibold text-white bg-white/10 rounded-xl px-3 py-2">Menunggu pemain...</div>
         </div>
         <div class="mb-3">
+            <div class="text-[10px] font-semibold text-neutral-400 uppercase mb-1">Pengaturan Waktu</div>
+            <div id="infoTimeControlText" class="text-xs font-semibold text-neutral-200 bg-white/5 rounded-xl px-3 py-1.5">Tanpa Batas Waktu</div>
+        </div>
+        <div class="mb-3">
             <div class="text-[10px] font-semibold text-neutral-400 uppercase mb-1">Penonton (<span id="spectatorCount">0</span>)</div>
             <div id="spectatorList" class="text-[11px] text-neutral-300 flex flex-wrap gap-1"></div>
         </div>
         <div class="mb-2">
             <div class="text-[10px] font-semibold text-neutral-400 uppercase mb-1">Riwayat Langkah (SAN)</div>
-            <div id="moveHistory" class="max-h-36 overflow-y-auto text-xs font-mono bg-black/30 rounded-xl p-2 space-y-1 text-neutral-200">
+            <div id="moveHistory" class="max-h-32 overflow-y-auto text-xs font-mono bg-black/30 rounded-xl p-2 space-y-1 text-neutral-200">
                 <div class="text-neutral-500 text-center italic">Belum ada langkah</div>
             </div>
         </div>
         <div class="text-[10px] text-neutral-400 bg-white/5 rounded-xl p-2.5 leading-relaxed">
-            <span class="font-bold text-white">Aturan FIDE Aktif:</span> Rokade (O-O / O-O-O), En Passant, Promosi Pion, Skak, Skakmat, Pat (Stalemate), Pengulangan 3x, Materi Kurang, & Aturan 50 Langkah.
+            <span class="font-bold text-white">Aturan FIDE Aktif:</span> Rokade (O-O / O-O-O), En Passant, Promosi Pion, Skak, Skakmat, Pat (Stalemate), Pengulangan 3x, Materi Kurang, Aturan 50 Langkah, & Penentuan Pemenang Otomatis saat Waktu Habis.
         </div>
     </div>
 
@@ -524,6 +577,9 @@
                     fen: game.fen(),
                     lastMove: lastMoveObj,
                     history: isBotMode ? localMoveHistory : [],
+                    timeControlSeconds: timeControlSeconds,
+                    clocks: clocks,
+                    lastTurnTimestamp: lastTurnTimestamp,
                     updatedAt: Date.now()
                 };
                 localStorage.setItem(SESSION_KEY, JSON.stringify(payload));
@@ -562,6 +618,13 @@
         let lastMoveObj = null;
         let pendingPromotion = null;
         let lastGameOverState = null;
+
+        // State Pengaturan Waktu (Chess Clock)
+        let timeControlSeconds = 600; // Default 10 menit (0 = tanpa batas waktu)
+        let clocks = { w: 600, b: 600 };
+        let lastTurnTimestamp = null;
+        let clockInterval = null;
+        let timeoutTriggered = false;
 
         // Mode Lawan Bot AI State
         let isBotMode = false;
@@ -602,7 +665,6 @@
         }
 
         function playPiecesScatterSound() {
-            // Deretan ketukan kayu acak seperti bidak dihambur saat boot loading
             for (let i = 0; i < 12; i++) {
                 const delay = i * 0.055 + Math.random() * 0.035;
                 const freq = 160 + Math.random() * 240;
@@ -641,7 +703,7 @@
         let isCallActive = false;
         const rtcConfig = { iceServers: [{ urls: 'stun:stun.l.google.com:19302' }] };
 
-        // Ikon Bidak Catur SVG Seragam (Standar Staunton / Cburnett agar tidak berubah jadi emoji di HP)
+        // Ikon Bidak Catur SVG Seragam (Standar Staunton / Cburnett)
         const PIECE_SVGS = {
             p: `<svg viewBox="0 0 45 45">
                     <path d="M22.5 9c-2.21 0-4 1.79-4 4 0 .89.29 1.71.78 2.38C17.33 16.5 16 18.59 16 21c0 2.03.94 3.84 2.41 5.03-3 1.06-7.41 5.55-7.41 13.47h23c0-7.92-4.41-12.41-7.41-13.47 1.47-1.19 2.41-3 2.41-5.03 0-2.41-1.33-4.5-3.28-5.62.49-.67.78-1.49.78-2.38 0-2.21-1.79-4-4-4z"/>
@@ -683,6 +745,191 @@
         }
         const PIECE_VALUES = { p: 1, n: 3, b: 3, r: 5, q: 9 };
         const START_COUNT = { p: 8, n: 2, b: 2, r: 2, q: 1 };
+
+        // --- 2B. Logika Pengaturan Waktu & Aturan FIDE saat Waktu Habis ---
+        window.onTimeControlChange = function() {
+            const sel = document.getElementById('timeControlSelect').value;
+            const customInput = document.getElementById('customTimeInput');
+            if (sel === 'custom') {
+                customInput.classList.remove('hidden');
+            } else {
+                customInput.classList.add('hidden');
+            }
+        };
+
+        function getSelectedTimeControlSeconds() {
+            const sel = document.getElementById('timeControlSelect').value;
+            if (sel === '0') return 0; // Tanpa batas waktu
+            if (sel === 'custom') {
+                const m = parseInt(document.getElementById('customTimeInput').value, 10);
+                return (!isNaN(m) && m > 0) ? Math.min(180, m) * 60 : 600;
+            }
+            return parseInt(sel, 10) * 60;
+        }
+
+        function formatClock(sec) {
+            if (!timeControlSeconds || timeControlSeconds <= 0) return '∞';
+            const s = Math.max(0, Math.ceil(sec));
+            const mins = Math.floor(s / 60);
+            const rem = s % 60;
+            return `${String(mins).padStart(2, '0')}:${String(rem).padStart(2, '0')}`;
+        }
+
+        function updateTimeControlInfoText() {
+            const el = document.getElementById('infoTimeControlText');
+            if (!el) return;
+            if (!timeControlSeconds || timeControlSeconds <= 0) {
+                el.textContent = 'Tanpa Batas Waktu (∞)';
+            } else {
+                const mins = Math.round(timeControlSeconds / 60);
+                el.textContent = `${mins} Menit per pemain`;
+            }
+        }
+
+        function startClockTicker() {
+            stopClockTicker();
+            renderClockUI();
+            if (!timeControlSeconds || timeControlSeconds <= 0) return;
+
+            clockInterval = setInterval(() => {
+                if (game.game_over() || lastGameOverState || timeoutTriggered) {
+                    stopClockTicker();
+                    return;
+                }
+                if (!lastTurnTimestamp) {
+                    renderClockUI();
+                    return;
+                }
+                // Hitung sisa waktu real-time
+                renderClockUI();
+            }, 250);
+        }
+
+        function stopClockTicker() {
+            if (clockInterval) {
+                clearInterval(clockInterval);
+                clockInterval = null;
+            }
+        }
+
+        function getEffectiveClock(color) {
+            if (!timeControlSeconds || timeControlSeconds <= 0) return 0;
+            let remaining = clocks[color] !== undefined ? clocks[color] : timeControlSeconds;
+            if (lastTurnTimestamp && game.turn() === color && !game.game_over() && !lastGameOverState) {
+                const elapsed = (Date.now() - lastTurnTimestamp) / 1000;
+                remaining = Math.max(0, remaining - elapsed);
+            }
+            return remaining;
+        }
+
+        function applyTimerStyles(el, remaining, isActiveTurn) {
+            if (!el) return;
+            el.classList.remove('timer-critical', 'timer-warning', 'bg-white', 'text-black', 'bg-white/10', 'text-white', 'border-white/15');
+            if (!timeControlSeconds || timeControlSeconds <= 0) {
+                el.textContent = '∞';
+                el.classList.add('bg-white/10', 'text-white', 'border-white/15');
+                return;
+            }
+            el.textContent = formatClock(remaining);
+            if (remaining <= 10 && remaining > 0) {
+                el.classList.add('timer-critical');
+            } else if (remaining <= 30 && remaining > 0) {
+                el.classList.add('timer-warning');
+            } else if (isActiveTurn) {
+                el.classList.add('bg-white', 'text-black');
+            } else {
+                el.classList.add('bg-white/10', 'text-white', 'border-white/15');
+            }
+        }
+
+        function renderClockUI() {
+            const isFlipped = currentUser.role === 'b';
+            const topColor = isFlipped ? 'w' : 'b';
+            const bottomColor = isFlipped ? 'b' : 'w';
+            const turn = game.turn();
+
+            const topRem = getEffectiveClock(topColor);
+            const botRem = getEffectiveClock(bottomColor);
+
+            applyTimerStyles(document.getElementById('topTimer'), topRem, turn === topColor && !game.game_over() && !lastGameOverState);
+            applyTimerStyles(document.getElementById('bottomTimer'), botRem, turn === bottomColor && !game.game_over() && !lastGameOverState);
+
+            // Cek apakah waktu habis
+            if (timeControlSeconds > 0 && lastTurnTimestamp && !game.game_over() && !lastGameOverState && !timeoutTriggered) {
+                if (getEffectiveClock(turn) <= 0) {
+                    timeoutTriggered = true;
+                    handleTimeOut(turn);
+                }
+            }
+        }
+
+        // Aturan FIDE: cek apakah pihak `color` memiliki materi cukup untuk melakukan skakmat
+        function hasSufficientMaterialToMate(color) {
+            const board = game.board();
+            let knights = 0;
+            let bishops = 0;
+            for (let r = 0; r < 8; r++) {
+                for (let c = 0; c < 8; c++) {
+                    const sq = board[r][c];
+                    if (!sq || sq.color !== color) continue;
+                    if (sq.type === 'p' || sq.type === 'r' || sq.type === 'q') return true;
+                    if (sq.type === 'n') knights++;
+                    if (sq.type === 'b') bishops++;
+                }
+            }
+            // Minimal 2 kuda, 2 gajah, atau 1 kuda + 1 gajah (bila sendiri-sendiri dianggap materi kurang menurut FIDE)
+            if (bishops >= 2 || (bishops >= 1 && knights >= 1) || knights >= 2) return true;
+            return false;
+        }
+
+        function handleTimeOut(flaggedColor) {
+            stopClockTicker();
+            clocks[flaggedColor] = 0;
+            const oppColor = flaggedColor === 'w' ? 'b' : 'w';
+            const flaggedLabel = flaggedColor === 'w' ? 'Putih' : 'Hitam';
+            const winnerLabel = oppColor === 'w' ? 'Putih' : 'Hitam';
+
+            const oppCanMate = hasSufficientMaterialToMate(oppColor);
+            const resultPayload = oppCanMate
+                ? {
+                    type: 'timeout',
+                    loser: flaggedColor,
+                    winner: winnerLabel,
+                    reason: `Waktu ${flaggedLabel} habis! ${winnerLabel} menang otomatis.`,
+                    timestamp: Date.now()
+                }
+                : {
+                    type: 'draw',
+                    reason: `Waktu ${flaggedLabel} habis, namun materi ${winnerLabel} tidak cukup untuk skakmat (Remis FIDE).`,
+                    timestamp: Date.now()
+                };
+
+            if (isBotMode) {
+                lastGameOverState = 'timeout';
+                if (botMoveTimer) { clearTimeout(botMoveTimer); botMoveTimer = null; }
+                isBotThinking = false;
+                if (resultPayload.type === 'draw') {
+                    showGameOverModal('REMIS (WAKTU HABIS)!', resultPayload.reason, '⏱️');
+                } else {
+                    showGameOverModal('WAKTU HABIS!', resultPayload.reason, oppColor === 'w' ? '♔' : '♚');
+                }
+                saveActiveSession();
+            } else if (roomRef && (currentUser.role === 'w' || currentUser.role === 'b')) {
+                roomRef.child('result').set({
+                    ...resultPayload,
+                    timestamp: firebase.database.ServerValue.TIMESTAMP
+                });
+            }
+        }
+
+        function consumeElapsedClockBeforeMove(movingColor) {
+            if (!timeControlSeconds || timeControlSeconds <= 0) return;
+            if (lastTurnTimestamp) {
+                const elapsed = (Date.now() - lastTurnTimestamp) / 1000;
+                clocks[movingColor] = Math.max(0, (clocks[movingColor] ?? timeControlSeconds) - elapsed);
+            }
+            lastTurnTimestamp = Date.now();
+        }
 
         // --- 3. Inisialisasi & Utilitas UI ---
         window.addEventListener('DOMContentLoaded', () => {
@@ -728,6 +975,7 @@
             currentUser.role = saved.role || 'w';
             isBotMode = true;
             isBotThinking = false;
+            timeoutTriggered = false;
             if (botMoveTimer) { clearTimeout(botMoveTimer); botMoveTimer = null; }
             roomRef = null;
             currentRoomId = 'BOT-AI';
@@ -736,6 +984,10 @@
             lastMoveObj = saved.lastMove || null;
             selectedSquare = null;
             validMoveObjects = [];
+
+            timeControlSeconds = typeof saved.timeControlSeconds === 'number' ? saved.timeControlSeconds : 600;
+            clocks = saved.clocks || { w: timeControlSeconds, b: timeControlSeconds };
+            lastTurnTimestamp = saved.lastTurnTimestamp || (localMoveHistory.length > 0 ? Date.now() : null);
 
             if (saved.fen) {
                 const loaded = game.load(saved.fen);
@@ -750,6 +1002,7 @@
             };
 
             document.getElementById('infoRoomId').textContent = 'Mode: Lawan Bot AI Master';
+            updateTimeControlInfoText();
             document.getElementById('lobbyOverlay').classList.add('hidden');
             document.getElementById('resetGameBtn').classList.remove('hidden');
             document.getElementById('callBtn').classList.add('hidden');
@@ -757,6 +1010,7 @@
             renderBoard();
             updateGameStatus(localMoveHistory);
             updateMoveHistory(localMoveHistory);
+            startClockTicker();
             showToast('Kembali ke permainan Bot AI terakhir Anda');
 
             if (!game.game_over() && game.turn() !== currentUser.role) {
@@ -771,6 +1025,7 @@
             roomRef = db.ref(`rooms/${currentRoomId}`);
             isBotMode = false;
             lastGameOverState = null;
+            timeoutTriggered = false;
 
             roomRef.once('value', (snap) => {
                 const roomData = snap.val();
@@ -890,6 +1145,7 @@
 
         window.openLobby = function() {
             clearActiveSession();
+            stopClockTicker();
             document.getElementById('gameOverModal').classList.add('hidden');
             if (botMoveTimer) {
                 clearTimeout(botMoveTimer);
@@ -897,6 +1153,7 @@
             }
             isBotMode = false;
             isBotThinking = false;
+            timeoutTriggered = false;
             if (roomRef) {
                 roomRef.child('players').off();
                 roomRef.child('spectators').off();
@@ -968,12 +1225,17 @@
                     const wOnline = p.w && p.w.online === true;
                     const bOnline = p.b && p.b.online === true;
                     const isFull = wOnline && bOnline;
+                    const tcSec = r.gameState && typeof r.gameState.timeControlSeconds === 'number' ? r.gameState.timeControlSeconds : 0;
+                    const tcLabel = tcSec > 0 ? `⏱ ${Math.round(tcSec/60)}m` : '∞';
 
                     const card = document.createElement('div');
                     card.className = 'p-3 rounded-2xl bg-white/5 border border-white/10 flex items-center justify-between gap-2';
                     card.innerHTML = `
                         <div class="min-w-0">
-                            <div class="text-xs font-bold text-white truncate">Meja #${escapeHtml(rid)}</div>
+                            <div class="flex items-center gap-1.5">
+                                <span class="text-xs font-bold text-white truncate">Meja #${escapeHtml(rid)}</span>
+                                <span class="text-[9px] px-1.5 py-0.5 rounded bg-white/10 text-neutral-300">${tcLabel}</span>
+                            </div>
                             <div class="text-[10px] text-neutral-400 truncate mt-0.5">
                                 ♔ ${escapeHtml(wName)} • ♚ ${escapeHtml(bName)}
                             </div>
@@ -995,7 +1257,17 @@
                 return;
             }
             const rid = Math.random().toString(36).substring(2, 7).toUpperCase();
-            joinRoom(rid, 'play');
+            const chosenTime = getSelectedTimeControlSeconds();
+            db.ref(`rooms/${rid}/gameState`).set({
+                fen: new Chess().fen(),
+                lastMove: null,
+                history: [],
+                timeControlSeconds: chosenTime,
+                clocks: { w: chosenTime, b: chosenTime },
+                lastTurnTimestamp: null
+            }).then(() => {
+                joinRoom(rid, 'play');
+            });
         };
 
         window.joinRoom = function(rid, mode) {
@@ -1007,6 +1279,7 @@
             currentUser.name = nameVal;
             currentRoomId = rid;
             isBotMode = false;
+            timeoutTriggered = false;
             roomRef = db.ref(`rooms/${rid}`);
             document.getElementById('infoRoomId').textContent = `Meja: #${rid}`;
             document.getElementById('lobbyOverlay').classList.add('hidden');
@@ -1092,6 +1365,11 @@
                     const prevFen = game.fen();
                     game.load(state.fen);
                     lastMoveObj = state.lastMove || null;
+                    timeControlSeconds = typeof state.timeControlSeconds === 'number' ? state.timeControlSeconds : 0;
+                    clocks = state.clocks || { w: timeControlSeconds, b: timeControlSeconds };
+                    lastTurnTimestamp = state.lastTurnTimestamp || null;
+                    timeoutTriggered = false;
+
                     if (prevFen !== state.fen && state.lastMove) {
                         playMoveSound(state.lastMove);
                     }
@@ -1103,11 +1381,16 @@
                 } else {
                     game.reset();
                     lastMoveObj = null;
+                    timeControlSeconds = 0;
+                    clocks = { w: 0, b: 0 };
+                    lastTurnTimestamp = null;
                 }
                 selectedSquare = null;
                 validMoveObjects = [];
+                updateTimeControlInfoText();
                 saveActiveSession();
                 renderBoard();
+                startClockTicker();
                 updateGameStatus(state && state.history ? state.history : []);
                 updateMoveHistory(state && state.history ? state.history : []);
             });
@@ -1139,10 +1422,13 @@
                 const key = 'res_' + (res.timestamp || res.type);
                 if (lastGameOverState === key) return;
                 lastGameOverState = key;
+                stopClockTicker();
                 if (res.type === 'draw') {
                     showGameOverModal('REMIS!', res.reason || 'Kedua pemain sepakat seri.', '🤝');
                 } else if (res.type === 'resign') {
                     showGameOverModal('MENYERAH!', `${res.winner} menang (${res.reason || 'lawan mengalah'}).`, res.winner === 'Putih' ? '♔' : '♚');
+                } else if (res.type === 'timeout') {
+                    showGameOverModal('WAKTU HABIS!', res.reason || `${res.winner} menang karena waktu lawan habis.`, res.winner === 'Putih' ? '♔' : '♚');
                 }
             });
         }
@@ -1175,6 +1461,7 @@
             }
 
             updateCapturedPieces(topColor, bottomColor);
+            renderClockUI();
         }
 
         window.attemptTakeSeat = function() {
@@ -1326,7 +1613,7 @@
             if (isBotMode && isBotThinking) return;
             if (currentUser.role !== 'w' && currentUser.role !== 'b') return;
             if (game.turn() !== currentUser.role) return;
-            if (game.game_over()) return;
+            if (game.game_over() || lastGameOverState) return;
 
             const piece = game.get(sqName);
             const isValidTarget = validMoveObjects.some(m => m.to === sqName);
@@ -1404,10 +1691,13 @@
         };
 
         function executeMove(from, to, promotion) {
+            const movingColor = game.turn();
             const move = game.move({ from, to, promotion });
             if (!move) return;
             selectedSquare = null;
             validMoveObjects = [];
+
+            consumeElapsedClockBeforeMove(movingColor);
 
             if (isBotMode) {
                 lastMoveObj = { from, to, flags: move.flags, san: move.san };
@@ -1432,7 +1722,10 @@
                 roomRef.child('gameState').set({
                     fen: game.fen(),
                     lastMove: { from, to, flags: move.flags, san: move.san },
-                    history: nextHistory
+                    history: nextHistory,
+                    timeControlSeconds: timeControlSeconds,
+                    clocks: clocks,
+                    lastTurnTimestamp: game.game_over() ? null : lastTurnTimestamp
                 });
             });
         }
@@ -1610,6 +1903,7 @@
             currentUser.role = 'w';
             isBotMode = true;
             isBotThinking = false;
+            timeoutTriggered = false;
             if (botMoveTimer) { clearTimeout(botMoveTimer); botMoveTimer = null; }
             roomRef = null;
             currentRoomId = 'BOT-AI';
@@ -1620,12 +1914,17 @@
             validMoveObjects = [];
             game.reset();
 
+            timeControlSeconds = getSelectedTimeControlSeconds();
+            clocks = { w: timeControlSeconds, b: timeControlSeconds };
+            lastTurnTimestamp = null;
+
             playersData = {
                 w: { id: currentUser.id, name: currentUser.name, online: true },
                 b: { id: 'bot_ai', name: 'Bot AI Master', online: true }
             };
 
             saveActiveSession();
+            updateTimeControlInfoText();
             document.getElementById('infoRoomId').textContent = 'Mode: Lawan Bot AI Master';
             document.getElementById('lobbyOverlay').classList.add('hidden');
             document.getElementById('resetGameBtn').classList.remove('hidden');
@@ -1634,24 +1933,27 @@
             renderBoard();
             updateGameStatus(localMoveHistory);
             updateMoveHistory(localMoveHistory);
+            startClockTicker();
             showToast('Mode Lawan Bot AI dimulai! Anda bermain sebagai Putih.');
         };
 
         function scheduleBotMove() {
-            if (!isBotMode || game.game_over()) return;
+            if (!isBotMode || game.game_over() || lastGameOverState) return;
             if (botMoveTimer) clearTimeout(botMoveTimer);
             isBotThinking = true;
             document.getElementById('gameStatusText').textContent = 'Bot AI sedang berpikir...';
             botMoveTimer = setTimeout(() => {
-                if (!isBotMode || game.game_over() || isDragging || game.turn() === currentUser.role) {
+                if (!isBotMode || game.game_over() || lastGameOverState || isDragging || game.turn() === currentUser.role) {
                     isBotThinking = false;
                     return;
                 }
                 try {
+                    const movingColor = game.turn();
                     const best = findBestBotMove();
                     if (best) {
                         const applied = game.move({ from: best.from, to: best.to, promotion: best.promotion || 'q' });
                         if (applied) {
+                            consumeElapsedClockBeforeMove(movingColor);
                             lastMoveObj = { from: applied.from, to: applied.to, flags: applied.flags, san: applied.san };
                             localMoveHistory.push(applied.san);
                             saveActiveSession();
@@ -1673,6 +1975,7 @@
         function updateGameStatus(historyArr) {
             const statusEl = document.getElementById('gameStatusText');
             if (game.in_checkmate()) {
+                stopClockTicker();
                 const winner = game.turn() === 'w' ? 'Hitam' : 'Putih';
                 statusEl.textContent = `SKAKMAT! ${winner} menang.`;
                 if (lastGameOverState !== 'checkmate') {
@@ -1680,24 +1983,28 @@
                     showGameOverModal('SKAKMAT!', `${winner} memenangkan pertandingan!`, winner === 'Putih' ? '♔' : '♚');
                 }
             } else if (game.in_stalemate()) {
+                stopClockTicker();
                 statusEl.textContent = 'REMIS: Pat (Stalemate) — tidak ada langkah legal.';
                 if (lastGameOverState !== 'stalemate') {
                     lastGameOverState = 'stalemate';
                     showGameOverModal('REMIS (PAT)!', 'Stalemate: tidak ada langkah legal yang tersisa tanpa skak.', '🤝');
                 }
             } else if (game.insufficient_material()) {
+                stopClockTicker();
                 statusEl.textContent = 'REMIS: Materi bidak tidak mencukupi untuk skakmat.';
                 if (lastGameOverState !== 'insufficient') {
                     lastGameOverState = 'insufficient';
                     showGameOverModal('REMIS!', 'Materi bidak di papan tidak cukup untuk menghasilkan skakmat.', '🤝');
                 }
             } else if (game.in_threefold_repetition()) {
+                stopClockTicker();
                 statusEl.textContent = 'REMIS: Pengulangan posisi 3 kali (Threefold Repetition).';
                 if (lastGameOverState !== 'threefold') {
                     lastGameOverState = 'threefold';
                     showGameOverModal('REMIS!', 'Posisi papan yang sama terulang sebanyak 3 kali.', '🤝');
                 }
             } else if (game.in_draw()) {
+                stopClockTicker();
                 statusEl.textContent = 'REMIS: Aturan 50 langkah tanpa tangkapan/gerak pion.';
                 if (lastGameOverState !== 'draw50') {
                     lastGameOverState = 'draw50';
@@ -1728,12 +2035,16 @@
                 if (oldW) newPlayers.b = oldW;
                 roomRef.child('players').set(newPlayers).then(() => {
                     lastGameOverState = null;
+                    timeoutTriggered = false;
                     roomRef.child('result').remove();
                     roomRef.child('requests').remove();
                     roomRef.child('gameState').set({
                         fen: new Chess().fen(),
                         lastMove: null,
-                        history: []
+                        history: [],
+                        timeControlSeconds: timeControlSeconds,
+                        clocks: { w: timeControlSeconds, b: timeControlSeconds },
+                        lastTurnTimestamp: null
                     });
                     sendSystemMessage('Sesi baru dimulai — warna bidak otomatis ditukar!');
                 });
