@@ -407,8 +407,21 @@
                 <div class="min-w-0">
                     <div class="flex items-center gap-1.5">
                         <span id="bottomPlayerName" class="text-xs font-bold text-white truncate">Anda</span>
-    <!-- OVERLAY VIDEO CALL (Melayang, dapat digeser & diubah ukurannya) -->
-    <div id="videoCallOverlay" class="hidden fixed top-12 right-3 z-[120] glass-panel rounded-2xl p-2 w-[185px] sm:w-[225px] shadow-2xl border border-white/20 flex flex-col">
+                        <span id="bottomRoleBadge" class="text-[9px] px-1.5 py-0.5 rounded bg-white/15 text-neutral-300 uppercase">Putih</span>
+                        <span id="bottomMaterialAdv" class="text-[10px] font-bold text-emerald-400"></span>
+                    </div>
+                    <div id="bottomCaptured" class="flex items-center flex-wrap min-h-[16px] mt-0.5"></div>
+                </div>
+            </div>
+            <div class="flex items-center gap-1.5 flex-shrink-0">
+                <div id="turnBadgeBottom" class="hidden text-[9px] px-2 py-0.5 rounded-full bg-white text-black font-bold">Giliran</div>
+                <div id="bottomTimer" class="timer-badge px-2.5 py-1 rounded-xl bg-white/10 border border-white/15 text-xs font-mono font-bold text-white min-w-[54px] text-center">∞</div>
+            </div>
+        </div>
+    </div>
+
+    <!-- OVERLAY VIDEO CALL (Selalu Floating, default sudut kanan atas di HP & Desktop, dapat digeser & diubah ukurannya) -->
+    <div id="videoCallOverlay" class="hidden fixed top-2.5 right-2.5 sm:top-12 sm:right-3 z-[120] glass-panel rounded-2xl p-2 w-[155px] sm:w-[225px] shadow-2xl border border-white/20 flex flex-col">
         <!-- Area Header/Video untuk Menggeser (Drag) -->
         <div id="videoDragHandle" class="flex items-center justify-between px-1 pb-1.5 cursor-move" title="Geser untuk memindahkan jendela">
             <div class="flex items-center gap-1 min-w-0">
