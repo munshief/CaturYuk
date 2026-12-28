@@ -235,6 +235,29 @@
         .video-mirror {
             transform: scaleX(-1);
         }
+        /* Handle Drag & Resize untuk Video Call Overlay */
+        #videoCallOverlay {
+            touch-action: none;
+            min-width: 145px;
+            min-height: 135px;
+            max-width: 92vw;
+            max-height: 80vh;
+            user-select: none;
+        }
+        #videoResizeHandle {
+            position: absolute;
+            right: 2px;
+            bottom: 2px;
+            width: 22px;
+            height: 22px;
+            cursor: nwse-resize;
+            touch-action: none;
+            display: flex;
+            align-items: flex-end;
+            justify-content: flex-end;
+            padding: 3px;
+            z-index: 10;
+        }
         /* Custom Scrollbar */
         ::-webkit-scrollbar { width: 4px; }
         ::-webkit-scrollbar-track { background: transparent; }
@@ -384,29 +407,23 @@
                 <div class="min-w-0">
                     <div class="flex items-center gap-1.5">
                         <span id="bottomPlayerName" class="text-xs font-bold text-white truncate">Anda</span>
-                        <span id="bottomRoleBadge" class="text-[9px] px-1.5 py-0.5 rounded bg-white text-black font-bold uppercase">Putih</span>
-                        <span id="bottomMaterialAdv" class="text-[10px] font-bold text-emerald-400"></span>
-                    </div>
-                    <div id="bottomCaptured" class="flex items-center flex-wrap min-h-[16px] mt-0.5"></div>
-                </div>
+    <!-- OVERLAY VIDEO CALL (Melayang, dapat digeser & diubah ukurannya) -->
+    <div id="videoCallOverlay" class="hidden fixed top-12 right-3 z-[120] glass-panel rounded-2xl p-2 w-[185px] sm:w-[225px] shadow-2xl border border-white/20 flex flex-col">
+        <!-- Area Header/Video untuk Menggeser (Drag) -->
+        <div id="videoDragHandle" class="flex items-center justify-between px-1 pb-1.5 cursor-move" title="Geser untuk memindahkan jendela">
+            <div class="flex items-center gap-1 min-w-0">
+                <i data-lucide="grip-horizontal" class="w-3.5 h-3.5 text-neutral-400 flex-shrink-0"></i>
+                <span class="text-[10px] font-bold text-white truncate" id="remoteVideoName">Lawan</span>
             </div>
-            <div class="flex items-center gap-1.5 flex-shrink-0">
-                <div id="turnBadgeBottom" class="hidden text-[9px] px-2 py-0.5 rounded-full bg-white text-black font-bold">Giliran</div>
-                <div id="bottomTimer" class="timer-badge px-2.5 py-1 rounded-xl bg-white/10 border border-white/15 text-xs font-mono font-bold text-white min-w-[54px] text-center">∞</div>
-            </div>
+            <span class="text-[9px] text-neutral-400 flex-shrink-0">Geser</span>
         </div>
-    </div>
-
-    <!-- OVERLAY VIDEO CALL (Melayang di pojok kanan atas) -->
-    <div id="videoCallOverlay" class="hidden fixed top-12 right-3 z-[120] glass-panel rounded-2xl p-2 w-[170px] sm:w-[215px] shadow-2xl border border-white/20">
-        <div class="relative rounded-xl overflow-hidden bg-zinc-900 aspect-[4/3]">
+        <div class="relative rounded-xl overflow-hidden bg-zinc-900 flex-1 min-h-[95px]">
             <!-- Video Lawan -->
             <video id="remoteVideo" autoplay playsinline class="w-full h-full object-cover"></video>
-            <div class="absolute top-1.5 left-1.5 px-1.5 py-0.5 rounded bg-black/60 backdrop-blur-sm text-[9px] font-bold text-white truncate max-w-[100px]" id="remoteVideoName">Lawan</div>
             <!-- Video Lokal (PiP kecil di sudut kanan bawah) -->
-            <video id="localVideo" autoplay muted playsinline class="video-mirror absolute bottom-1.5 right-1.5 w-14 sm:w-16 aspect-[4/3] object-cover rounded-lg border border-white/40 bg-zinc-800 shadow-lg"></video>
+            <video id="localVideo" autoplay muted playsinline class="video-mirror absolute bottom-1.5 right-1.5 w-[28%] min-w-[44px] max-w-[110px] aspect-[4/3] object-cover rounded-lg border border-white/40 bg-zinc-800 shadow-lg"></video>
         </div>
-        <div class="flex items-center justify-center gap-2 mt-2">
+        <div class="flex items-center justify-center gap-2 mt-2 pr-4">
             <button id="toggleMicBtn" onclick="toggleMic()" class="w-8 h-8 rounded-full bg-white/15 hover:bg-white/25 text-white flex items-center justify-center transition" title="Bisukan / Nyalakan Mikrofon">
                 <i data-lucide="mic" class="w-3.5 h-3.5"></i>
             </button>
@@ -416,6 +433,12 @@
             <button onclick="hangupCall()" class="w-8 h-8 rounded-full bg-red-600 hover:bg-red-500 text-white flex items-center justify-center transition" title="Akhiri Panggilan">
                 <i data-lucide="phone-off" class="w-3.5 h-3.5"></i>
             </button>
+        </div>
+        <!-- Handle pojok kanan bawah untuk Resize (Perbesar/Perkecil) -->
+        <div id="videoResizeHandle" title="Tarik untuk memperbesar/memperkecil">
+            <svg class="w-3 h-3 text-white/60 hover:text-white transition" viewBox="0 0 12 12" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round">
+                <path d="M11 3L3 11M11 7L7 11"/>
+            </svg>
         </div>
     </div>
 
@@ -1027,6 +1050,7 @@
         // --- 3. Inisialisasi & Utilitas UI ---
         window.addEventListener('DOMContentLoaded', () => {
             lucide.createIcons();
+            initDraggableResizableVideo();
             const promoBtns = document.querySelectorAll('#promotionChoices button');
             const promoTypes = ['q', 'r', 'b', 'n'];
             promoBtns.forEach((btn, idx) => {
@@ -2356,6 +2380,100 @@
         });
 
         // --- 8. Panggilan Suara & Video Call (WebRTC) ---
+        function initDraggableResizableVideo() {
+            const overlay = document.getElementById('videoCallOverlay');
+            const dragHandle = document.getElementById('videoDragHandle');
+            const resizeHandle = document.getElementById('videoResizeHandle');
+            if (!overlay || !dragHandle || !resizeHandle) return;
+
+            let isMoving = false;
+            let isResizing = false;
+            let startX = 0, startY = 0;
+            let startLeft = 0, startTop = 0;
+            let startWidth = 0, startHeight = 0;
+
+            function clampPosition(left, top, width, height) {
+                const maxLeft = Math.max(0, window.innerWidth - width);
+                const maxTop = Math.max(0, window.innerHeight - height);
+                return {
+                    left: Math.min(Math.max(0, left), maxLeft),
+                    top: Math.min(Math.max(0, top), maxTop)
+                };
+            }
+
+            // Mulai Geser (Drag)
+            dragHandle.addEventListener('pointerdown', (e) => {
+                if (e.target.closest('button')) return;
+                isMoving = true;
+                const rect = overlay.getBoundingClientRect();
+                startX = e.clientX;
+                startY = e.clientY;
+                startLeft = rect.left;
+                startTop = rect.top;
+                // Lepas anchor right agar bisa bebas digeser dengan left/top
+                overlay.style.left = `${rect.left}px`;
+                overlay.style.top = `${rect.top}px`;
+                overlay.style.right = 'auto';
+                dragHandle.setPointerCapture(e.pointerId);
+                e.preventDefault();
+            });
+
+            dragHandle.addEventListener('pointermove', (e) => {
+                if (!isMoving) return;
+                const dx = e.clientX - startX;
+                const dy = e.clientY - startY;
+                const rect = overlay.getBoundingClientRect();
+                const clamped = clampPosition(startLeft + dx, startTop + dy, rect.width, rect.height);
+                overlay.style.left = `${clamped.left}px`;
+                overlay.style.top = `${clamped.top}px`;
+            });
+
+            const stopMove = () => { isMoving = false; };
+            dragHandle.addEventListener('pointerup', stopMove);
+            dragHandle.addEventListener('pointercancel', stopMove);
+
+            // Mulai Perbesar / Perkecil (Resize)
+            resizeHandle.addEventListener('pointerdown', (e) => {
+                isResizing = true;
+                const rect = overlay.getBoundingClientRect();
+                startX = e.clientX;
+                startY = e.clientY;
+                startWidth = rect.width;
+                startHeight = rect.height;
+                overlay.style.left = `${rect.left}px`;
+                overlay.style.top = `${rect.top}px`;
+                overlay.style.right = 'auto';
+                resizeHandle.setPointerCapture(e.pointerId);
+                e.stopPropagation();
+                e.preventDefault();
+            });
+
+            resizeHandle.addEventListener('pointermove', (e) => {
+                if (!isResizing) return;
+                const rect = overlay.getBoundingClientRect();
+                const maxW = Math.min(window.innerWidth - rect.left, window.innerWidth * 0.92);
+                const maxH = Math.min(window.innerHeight - rect.top, window.innerHeight * 0.85);
+                const newWidth = Math.min(Math.max(145, startWidth + (e.clientX - startX)), maxW);
+                const newHeight = Math.min(Math.max(145, startHeight + (e.clientY - startY)), maxH);
+                overlay.style.width = `${newWidth}px`;
+                overlay.style.height = `${newHeight}px`;
+            });
+
+            const stopResize = () => { isResizing = false; };
+            resizeHandle.addEventListener('pointerup', stopResize);
+            resizeHandle.addEventListener('pointercancel', stopResize);
+
+            // Jaga posisi tetap di dalam layar saat ukuran browser/HP berubah
+            window.addEventListener('resize', () => {
+                if (overlay.classList.contains('hidden')) return;
+                const rect = overlay.getBoundingClientRect();
+                const clamped = clampPosition(rect.left, rect.top, rect.width, rect.height);
+                overlay.style.left = `${clamped.left}px`;
+                overlay.style.top = `${clamped.top}px`;
+                overlay.style.right = 'auto';
+            });
+        }
+
         function listenToCalls() {
             if (!roomRef) return;
             roomRef.child('call').off();
