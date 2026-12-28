@@ -54,15 +54,22 @@
             animation: popIn 0.45s cubic-bezier(0.22, 1, 0.36, 1) forwards;
         }
         /* Papan Catur */
+        #boardWrapper {
+            padding: 10px;
+            border-radius: 1rem;
+            background: linear-gradient(145deg, #4a2e1b 0%, #2b180c 100%);
+            box-shadow: 0 24px 60px rgba(0,0,0,0.85), inset 0 2px 3px rgba(255,220,180,0.2), inset 0 -3px 6px rgba(0,0,0,0.6);
+            border: 1px solid #5c3a21;
+        }
         #chessBoard {
             display: grid;
             grid-template-columns: repeat(8, 1fr);
             grid-template-rows: repeat(8, 1fr);
             width: 100%;
             height: 100%;
-            border-radius: 0.75rem;
+            border-radius: 0.45rem;
             overflow: hidden;
-            box-shadow: 0 20px 50px rgba(0,0,0,0.85), 0 0 0 1px rgba(255,255,255,0.15);
+            box-shadow: inset 0 0 12px rgba(0,0,0,0.45), 0 0 0 2px #1c1008;
             touch-action: none;
         }
         .square {
@@ -224,6 +231,10 @@
             color: #fbbf24 !important;
             border-color: rgba(251, 191, 36, 0.65) !important;
         }
+        /* Mirror kamera lokal agar natural */
+        .video-mirror {
+            transform: scaleX(-1);
+        }
         /* Custom Scrollbar */
         ::-webkit-scrollbar { width: 4px; }
         ::-webkit-scrollbar-track { background: transparent; }
@@ -231,6 +242,21 @@
     </style>
 </head>
 <body class="h-screen w-screen flex flex-col justify-between items-center relative">
+    <!-- Definisi Gradasi 3D untuk Bidak Catur (Ivory / Gading & Ebony / Kayu Hitam) -->
+    <svg width="0" height="0" class="absolute pointer-events-none" aria-hidden="true">
+        <defs>
+            <linearGradient id="ivoryGrad" x1="15%" y1="0%" x2="85%" y2="100%">
+                <stop offset="0%" stop-color="#fffdf8" />
+                <stop offset="45%" stop-color="#f7ecd8" />
+                <stop offset="100%" stop-color="#d4b991" />
+            </linearGradient>
+            <linearGradient id="ebonyGrad" x1="15%" y1="0%" x2="85%" y2="100%">
+                <stop offset="0%" stop-color="#4e4640" />
+                <stop offset="45%" stop-color="#27211d" />
+                <stop offset="100%" stop-color="#110e0c" />
+            </linearGradient>
+        </defs>
+    </svg>
 
     <!-- BOOTLOADING SCREEN -->
     <div id="bootScreen" class="fixed inset-0 bg-zinc-950 z-[200] flex flex-col items-center justify-center transition-opacity duration-500">
@@ -371,6 +397,28 @@
         </div>
     </div>
 
+    <!-- OVERLAY VIDEO CALL (Melayang di pojok kanan atas) -->
+    <div id="videoCallOverlay" class="hidden fixed top-12 right-3 z-[120] glass-panel rounded-2xl p-2 w-[170px] sm:w-[215px] shadow-2xl border border-white/20">
+        <div class="relative rounded-xl overflow-hidden bg-zinc-900 aspect-[4/3]">
+            <!-- Video Lawan -->
+            <video id="remoteVideo" autoplay playsinline class="w-full h-full object-cover"></video>
+            <div class="absolute top-1.5 left-1.5 px-1.5 py-0.5 rounded bg-black/60 backdrop-blur-sm text-[9px] font-bold text-white truncate max-w-[100px]" id="remoteVideoName">Lawan</div>
+            <!-- Video Lokal (PiP kecil di sudut kanan bawah) -->
+            <video id="localVideo" autoplay muted playsinline class="video-mirror absolute bottom-1.5 right-1.5 w-14 sm:w-16 aspect-[4/3] object-cover rounded-lg border border-white/40 bg-zinc-800 shadow-lg"></video>
+        </div>
+        <div class="flex items-center justify-center gap-2 mt-2">
+            <button id="toggleMicBtn" onclick="toggleMic()" class="w-8 h-8 rounded-full bg-white/15 hover:bg-white/25 text-white flex items-center justify-center transition" title="Bisukan / Nyalakan Mikrofon">
+                <i data-lucide="mic" class="w-3.5 h-3.5"></i>
+            </button>
+            <button id="toggleCamBtn" onclick="toggleCamera()" class="w-8 h-8 rounded-full bg-white/15 hover:bg-white/25 text-white flex items-center justify-center transition" title="Matikan / Nyalakan Kamera">
+                <i data-lucide="video" class="w-3.5 h-3.5"></i>
+            </button>
+            <button onclick="hangupCall()" class="w-8 h-8 rounded-full bg-red-600 hover:bg-red-500 text-white flex items-center justify-center transition" title="Akhiri Panggilan">
+                <i data-lucide="phone-off" class="w-3.5 h-3.5"></i>
+            </button>
+        </div>
+    </div>
+
     <!-- FLOATING BOTTOM BAR -->
     <div class="fixed bottom-3 left-1/2 -translate-x-1/2 z-40">
         <div class="glass-panel rounded-full px-3 py-1.5 flex items-center gap-1.5">
@@ -383,6 +431,9 @@
             </button>
             <button id="callBtn" onclick="toggleVoiceCall()" class="hidden w-10 h-10 rounded-full flex items-center justify-center hover:bg-white/20 transition relative" title="Panggilan Suara">
                 <i data-lucide="phone" class="w-4 h-4"></i>
+            </button>
+            <button id="videoCallBtn" onclick="toggleVideoCall()" class="hidden w-10 h-10 rounded-full flex items-center justify-center hover:bg-white/20 transition relative" title="Video Call">
+                <i data-lucide="video" class="w-4 h-4"></i>
             </button>
             <button id="takeSeatBtn" onclick="attemptTakeSeat()" class="hidden px-3 h-10 rounded-full bg-white text-black text-xs font-bold flex items-center gap-1.5 hover:bg-neutral-200 transition" title="Ambil Kursi Kosong">
                 <i data-lucide="armchair" class="w-4 h-4"></i> <span>Main</span>
@@ -467,13 +518,13 @@
         </div>
     </div>
 
-    <!-- MODAL PANGGILAN MASUK -->
+    <!-- MODAL PANGGILAN MASUK (SUARA / VIDEO) -->
     <div id="incomingCallModal" class="hidden fixed inset-0 bg-black/75 backdrop-blur-sm z-[160] flex items-center justify-center p-4">
         <div class="glass-panel rounded-3xl p-5 max-w-xs w-full text-center">
-            <div class="w-12 h-12 rounded-full bg-white text-black mx-auto flex items-center justify-center mb-3 animate-bounce">
+            <div id="incomingCallIconWrap" class="w-12 h-12 rounded-full bg-white text-black mx-auto flex items-center justify-center mb-3 animate-bounce">
                 <i data-lucide="phone-incoming" class="w-6 h-6"></i>
             </div>
-            <h3 class="text-base font-bold text-white mb-1">Panggilan Suara Masuk</h3>
+            <h3 id="incomingCallTitle" class="text-base font-bold text-white mb-1">Panggilan Suara Masuk</h3>
             <p id="callerNameText" class="text-xs text-neutral-300 mb-4">Lawan memanggil Anda...</p>
             <div class="flex gap-2">
                 <button onclick="rejectIncomingCall()" class="flex-1 py-2.5 bg-red-600/85 hover:bg-red-600 text-white text-xs font-bold rounded-xl transition">Tolak</button>
@@ -740,10 +791,13 @@
         let dragFromSq = null;
         let dragGhostEl = null;
 
-        // WebRTC Voice Call State
+        // WebRTC Voice & Video Call State
         let peerConnection = null;
         let localStream = null;
         let isCallActive = false;
+        let currentCallMode = 'audio'; // 'audio' | 'video'
+        let isMicMuted = false;
+        let isCamOff = false;
         const rtcConfig = { iceServers: [{ urls: 'stun:stun.l.google.com:19302' }] };
 
         // Ikon Bidak Catur SVG Seragam (Standar Staunton / Cburnett)
@@ -843,7 +897,6 @@
                     renderClockUI();
                     return;
                 }
-                // Hitung sisa waktu real-time
                 renderClockUI();
             }, 250);
         }
@@ -897,7 +950,6 @@
             applyTimerStyles(document.getElementById('topTimer'), topRem, turn === topColor && !game.game_over() && !lastGameOverState);
             applyTimerStyles(document.getElementById('bottomTimer'), botRem, turn === bottomColor && !game.game_over() && !lastGameOverState);
 
-            // Cek apakah waktu habis
             if (timeControlSeconds > 0 && lastTurnTimestamp && !game.game_over() && !lastGameOverState && !timeoutTriggered) {
                 if (getEffectiveClock(turn) <= 0) {
                     timeoutTriggered = true;
@@ -906,7 +958,6 @@
             }
         }
 
-        // Aturan FIDE: cek apakah pihak `color` memiliki materi cukup untuk melakukan skakmat
         function hasSufficientMaterialToMate(color) {
             const board = game.board();
             let knights = 0;
@@ -920,7 +971,6 @@
                     if (sq.type === 'b') bishops++;
                 }
             }
-            // Minimal 2 kuda, 2 gajah, atau 1 kuda + 1 gajah (bila sendiri-sendiri dianggap materi kurang menurut FIDE)
             if (bishops >= 2 || (bishops >= 1 && knights >= 1) || knights >= 2) return true;
             return false;
         }
@@ -1060,6 +1110,7 @@
             document.getElementById('lobbyOverlay').classList.add('hidden');
             document.getElementById('resetGameBtn').classList.remove('hidden');
             document.getElementById('callBtn').classList.add('hidden');
+            document.getElementById('videoCallBtn').classList.add('hidden');
             document.getElementById('takeSeatBtn').classList.add('hidden');
             renderBoard();
             updateGameStatus(localMoveHistory);
@@ -1112,6 +1163,7 @@
                     pRef.onDisconnect().update({ online: false });
                     document.getElementById('resetGameBtn').classList.remove('hidden');
                     document.getElementById('callBtn').classList.remove('hidden');
+                    document.getElementById('videoCallBtn').classList.remove('hidden');
                     document.getElementById('takeSeatBtn').classList.add('hidden');
                 } else {
                     const sRef = roomRef.child(`spectators/${currentUser.id}`);
@@ -1119,6 +1171,7 @@
                     sRef.onDisconnect().remove();
                     document.getElementById('resetGameBtn').classList.add('hidden');
                     document.getElementById('callBtn').classList.add('hidden');
+                    document.getElementById('videoCallBtn').classList.add('hidden');
                 }
 
                 saveActiveSession();
@@ -1226,6 +1279,8 @@
             }
             endCallCleanup();
             document.getElementById('inviteBtn').classList.add('hidden');
+            document.getElementById('callBtn').classList.add('hidden');
+            document.getElementById('videoCallBtn').classList.add('hidden');
             updatePresence('lobby');
             document.getElementById('lobbyOverlay').classList.remove('hidden');
             loadRoomList();
@@ -1367,6 +1422,7 @@
                     pRef.onDisconnect().update({ online: false });
                     document.getElementById('resetGameBtn').classList.remove('hidden');
                     document.getElementById('callBtn').classList.remove('hidden');
+                    document.getElementById('videoCallBtn').classList.remove('hidden');
                     document.getElementById('takeSeatBtn').classList.add('hidden');
                     sendSystemMessage(`${currentUser.name} bergabung sebagai ${currentUser.role === 'w' ? 'Putih' : 'Hitam'}.`);
                 } else {
@@ -1375,6 +1431,7 @@
                     sRef.onDisconnect().remove();
                     document.getElementById('resetGameBtn').classList.add('hidden');
                     document.getElementById('callBtn').classList.add('hidden');
+                    document.getElementById('videoCallBtn').classList.add('hidden');
                     sendSystemMessage(`${currentUser.name} ikut menonton.`);
                 }
 
@@ -1518,7 +1575,6 @@
                 }
             }
 
-            // Tombol Undang & Status Kehadiran (hanya saat belum ada lawan di meja)
             const oppRole = currentUser.role === 'w' ? 'b' : 'w';
             const isPlayerRole = currentUser.role === 'w' || currentUser.role === 'b';
             const hasOnlineOpp = isPlayerRole && playersData[oppRole] && playersData[oppRole].online === true;
@@ -1565,9 +1621,11 @@
                 document.getElementById('takeSeatBtn').classList.add('hidden');
                 document.getElementById('resetGameBtn').classList.remove('hidden');
                 document.getElementById('callBtn').classList.remove('hidden');
+                document.getElementById('videoCallBtn').classList.remove('hidden');
                 sendSystemMessage(`${currentUser.name} mengambil kursi ${targetSeat === 'w' ? 'Putih' : 'Hitam'}.`);
                 showToast(`Anda kini bermain sebagai ${targetSeat === 'w' ? 'Putih' : 'Hitam'}`);
                 renderBoard();
+                listenToCalls();
             });
         };
 
@@ -2004,6 +2062,7 @@
             document.getElementById('lobbyOverlay').classList.add('hidden');
             document.getElementById('resetGameBtn').classList.remove('hidden');
             document.getElementById('callBtn').classList.add('hidden');
+            document.getElementById('videoCallBtn').classList.add('hidden');
             document.getElementById('inviteBtn').classList.add('hidden');
             document.getElementById('takeSeatBtn').classList.add('hidden');
             updatePresence('playing');
@@ -2142,7 +2201,6 @@
             const hasOpponent = playersData[oppRole] && playersData[oppRole].online !== false;
             document.getElementById('gameOverModal').classList.add('hidden');
             if (hasOpponent) {
-                // Sama seperti "Minta Mulai Ulang" agar tidak terjadi reset & tukar warna ganda
                 sendGameRequest('restart');
                 return;
             }
@@ -2199,39 +2257,6 @@
                     }
                 }
             });
-        };
-
-        window.acceptIncomingCall = async function() {
-            closeModal('incomingCallModal');
-            try {
-                const snap = await roomRef.child('call').once('value');
-                const call = snap.val();
-                if (!call || call.type !== 'offer') return;
-
-                localStream = await navigator.mediaDevices.getUserMedia({ audio: true });
-                peerConnection = new RTCPeerConnection(rtcConfig);
-                localStream.getTracks().forEach(t => peerConnection.addTrack(t, localStream));
-                peerConnection.ontrack = (e) => {
-                    document.getElementById('remoteAudio').srcObject = e.streams[0];
-                };
-                peerConnection.onicecandidate = (e) => {
-                    if (e.candidate) {
-                        roomRef.child(`call/candidates/${currentUser.role}`).push(e.candidate.toJSON());
-                    }
-                };
-                await peerConnection.setRemoteDescription(new RTCSessionDescription(call.sdp));
-                const answer = await peerConnection.createAnswer();
-                await peerConnection.setLocalDescription(answer);
-                await roomRef.child('call').update({
-                    type: 'answer',
-                    sdp: { type: answer.type, sdp: answer.sdp }
-                });
-                isCallActive = true;
-                updateCallBtnUI();
-                showToast('Panggilan suara aktif');
-            } catch (err) {
-                showToast('Gagal menjawab panggilan');
-            }
         };
 
         document.getElementById('resetGameBtn').addEventListener('click', () => {
@@ -2330,7 +2355,7 @@
             input.value = '';
         });
 
-        // --- 8. Panggilan Suara WebRTC ---
+        // --- 8. Panggilan Suara & Video Call (WebRTC) ---
         function listenToCalls() {
             if (!roomRef) return;
             roomRef.child('call').off();
@@ -2343,25 +2368,33 @@
                 }
                 if (call.type === 'offer' && call.to === currentUser.role) {
                     const callerName = (playersData[call.from] && playersData[call.from].name) ? playersData[call.from].name : 'Lawan';
-                    document.getElementById('callerNameText').textContent = `${callerName} memanggil Anda...`;
+                    const isVideo = call.mode === 'video';
+                    currentCallMode = isVideo ? 'video' : 'audio';
+                    document.getElementById('incomingCallTitle').textContent = isVideo ? 'Video Call Masuk' : 'Panggilan Suara Masuk';
+                    document.getElementById('callerNameText').textContent = isVideo
+                        ? `${callerName} mengajak Video Call...`
+                        : `${callerName} memanggil Anda...`;
+                    document.getElementById('incomingCallIconWrap').innerHTML = `<i data-lucide="${isVideo ? 'video' : 'phone-incoming'}" class="w-6 h-6"></i>`;
+                    lucide.createIcons();
                     document.getElementById('incomingCallModal').classList.remove('hidden');
                 } else if (call.type === 'answer' && call.from === currentUser.role && peerConnection && peerConnection.signalingState === 'have-local-offer') {
                     await peerConnection.setRemoteDescription(new RTCSessionDescription(call.sdp));
                     isCallActive = true;
                     updateCallBtnUI();
-                    showToast('Panggilan suara terhubung!');
+                    showToast(currentCallMode === 'video' ? 'Video Call terhubung!' : 'Panggilan suara terhubung!');
                 } else if (call.type === 'reject' && call.from !== currentUser.role) {
                     showToast('Lawan menolak panggilan');
                     endCallCleanup();
                 } else if (call.type === 'hangup') {
                     closeModal('incomingCallModal');
-                    if (isCallActive) showToast('Panggilan suara berakhir');
+                    if (isCallActive) showToast('Panggilan berakhir');
                     endCallCleanup();
                 }
             });
 
-            roomRef.child(`call/candidates/${currentUser.role === 'w' ? 'b' : 'w'}`).off();
-            roomRef.child(`call/candidates/${currentUser.role === 'w' ? 'b' : 'w'}`).on('child_added', async (snap) => {
+            const oppRole = currentUser.role === 'w' ? 'b' : 'w';
+            roomRef.child(`call/candidates/${oppRole}`).off();
+            roomRef.child(`call/candidates/${oppRole}`).on('child_added', async (snap) => {
                 const cand = snap.val();
                 if (cand && peerConnection) {
                     try { await peerConnection.addIceCandidate(new RTCIceCandidate(cand)); } catch (e) {}
@@ -2369,25 +2402,45 @@
             });
         }
 
-        window.toggleVoiceCall = async function() {
+        function attachRemoteTrackHandler() {
+            peerConnection.ontrack = (e) => {
+                const stream = e.streams[0];
+                if (!stream) return;
+                document.getElementById('remoteAudio').srcObject = stream;
+                if (currentCallMode === 'video') {
+                    const remoteVideo = document.getElementById('remoteVideo');
+                    remoteVideo.srcObject = stream;
+                    const oppRole = currentUser.role === 'w' ? 'b' : 'w';
+                    document.getElementById('remoteVideoName').textContent = (playersData[oppRole] && playersData[oppRole].name) || 'Lawan';
+                    document.getElementById('videoCallOverlay').classList.remove('hidden');
+                }
+            };
+        }
+
+        async function startCall(mode) {
             if (currentUser.role !== 'w' && currentUser.role !== 'b') return;
             const oppRole = currentUser.role === 'w' ? 'b' : 'w';
-            if (isCallActive) {
-                roomRef.child('call').set({ type: 'hangup', from: currentUser.role });
-                endCallCleanup();
-                return;
-            }
             if (!playersData[oppRole] || playersData[oppRole].online !== true) {
                 showToast('Lawan sedang tidak online di meja');
                 return;
             }
+            const isVideo = mode === 'video';
+            currentCallMode = mode;
+            isMicMuted = false;
+            isCamOff = false;
             try {
-                localStream = await navigator.mediaDevices.getUserMedia({ audio: true });
+                localStream = await navigator.mediaDevices.getUserMedia({
+                    audio: true,
+                    video: isVideo ? { facingMode: 'user', width: { ideal: 640 }, height: { ideal: 480 } } : false
+                });
+                if (isVideo) {
+                    document.getElementById('localVideo').srcObject = localStream;
+                    document.getElementById('remoteVideoName').textContent = playersData[oppRole].name || 'Lawan';
+                    document.getElementById('videoCallOverlay').classList.remove('hidden');
+                }
                 peerConnection = new RTCPeerConnection(rtcConfig);
                 localStream.getTracks().forEach(t => peerConnection.addTrack(t, localStream));
-                peerConnection.ontrack = (e) => {
-                    document.getElementById('remoteAudio').srcObject = e.streams[0];
-                };
+                attachRemoteTrackHandler();
                 peerConnection.onicecandidate = (e) => {
                     if (e.candidate) {
                         roomRef.child(`call/candidates/${currentUser.role}`).push(e.candidate.toJSON());
@@ -2397,14 +2450,110 @@
                 await peerConnection.setLocalDescription(offer);
                 await roomRef.child('call').set({
                     type: 'offer',
+                    mode: mode,
                     from: currentUser.role,
                     to: oppRole,
                     sdp: { type: offer.type, sdp: offer.sdp }
                 });
-                showToast('Memanggil lawan...');
+                updateCallBtnUI();
+                showToast(isVideo ? 'Mengajak Video Call...' : 'Memanggil lawan...');
             } catch (err) {
-                showToast('Izin mikrofon diperlukan untuk panggilan suara');
+                endCallCleanup();
+                showToast(isVideo ? 'Izin kamera & mikrofon diperlukan untuk Video Call' : 'Izin mikrofon diperlukan untuk panggilan suara');
             }
+        }
+
+        window.toggleVoiceCall = async function() {
+            if (isCallActive) {
+                hangupCall();
+                return;
+            }
+            await startCall('audio');
+        };
+
+        window.toggleVideoCall = async function() {
+            if (isCallActive) {
+                hangupCall();
+                return;
+            }
+            await startCall('video');
+        };
+
+        window.acceptIncomingCall = async function() {
+            closeModal('incomingCallModal');
+            try {
+                const snap = await roomRef.child('call').once('value');
+                const call = snap.val();
+                if (!call || call.type !== 'offer') return;
+
+                const isVideo = call.mode === 'video';
+                currentCallMode = isVideo ? 'video' : 'audio';
+                isMicMuted = false;
+                isCamOff = false;
+
+                localStream = await navigator.mediaDevices.getUserMedia({
+                    audio: true,
+                    video: isVideo ? { facingMode: 'user', width: { ideal: 640 }, height: { ideal: 480 } } : false
+                });
+                if (isVideo) {
+                    const oppRole = currentUser.role === 'w' ? 'b' : 'w';
+                    document.getElementById('localVideo').srcObject = localStream;
+                    document.getElementById('remoteVideoName').textContent = (playersData[oppRole] && playersData[oppRole].name) || 'Lawan';
+                    document.getElementById('videoCallOverlay').classList.remove('hidden');
+                }
+                peerConnection = new RTCPeerConnection(rtcConfig);
+                localStream.getTracks().forEach(t => peerConnection.addTrack(t, localStream));
+                attachRemoteTrackHandler();
+                peerConnection.onicecandidate = (e) => {
+                    if (e.candidate) {
+                        roomRef.child(`call/candidates/${currentUser.role}`).push(e.candidate.toJSON());
+                    }
+                };
+                await peerConnection.setRemoteDescription(new RTCSessionDescription(call.sdp));
+                const answer = await peerConnection.createAnswer();
+                await peerConnection.setLocalDescription(answer);
+                await roomRef.child('call').update({
+                    type: 'answer',
+                    sdp: { type: answer.type, sdp: answer.sdp }
+                });
+                isCallActive = true;
+                updateCallBtnUI();
+                showToast(isVideo ? 'Video Call aktif!' : 'Panggilan suara aktif');
+            } catch (err) {
+                endCallCleanup();
+                showToast('Gagal menjawab panggilan (periksa izin kamera/mikrofon)');
+            }
+        };
+
+        window.toggleMic = function() {
+            if (!localStream) return;
+            isMicMuted = !isMicMuted;
+            localStream.getAudioTracks().forEach(t => t.enabled = !isMicMuted);
+            const btn = document.getElementById('toggleMicBtn');
+            btn.classList.toggle('bg-red-600/80', isMicMuted);
+            btn.classList.toggle('bg-white/15', !isMicMuted);
+            btn.innerHTML = `<i data-lucide="${isMicMuted ? 'mic-off' : 'mic'}" class="w-3.5 h-3.5"></i>`;
+            lucide.createIcons();
+        };
+
+        window.toggleCamera = function() {
+            if (!localStream) return;
+            const videoTracks = localStream.getVideoTracks();
+            if (!videoTracks.length) return;
+            isCamOff = !isCamOff;
+            videoTracks.forEach(t => t.enabled = !isCamOff);
+            const btn = document.getElementById('toggleCamBtn');
+            btn.classList.toggle('bg-red-600/80', isCamOff);
+            btn.classList.toggle('bg-white/15', !isCamOff);
+            btn.innerHTML = `<i data-lucide="${isCamOff ? 'video-off' : 'video'}" class="w-3.5 h-3.5"></i>`;
+            lucide.createIcons();
+        };
+
+        window.hangupCall = function() {
+            if (roomRef) {
+                roomRef.child('call').set({ type: 'hangup', from: currentUser.role });
+            }
+            endCallCleanup();
         };
 
         window.rejectIncomingCall = function() {
@@ -2414,19 +2563,34 @@
 
         function endCallCleanup() {
             isCallActive = false;
+            isMicMuted = false;
+            isCamOff = false;
             if (peerConnection) { peerConnection.close(); peerConnection = null; }
             if (localStream) { localStream.getTracks().forEach(t => t.stop()); localStream = null; }
+            const lv = document.getElementById('localVideo');
+            const rv = document.getElementById('remoteVideo');
+            if (lv) lv.srcObject = null;
+            if (rv) rv.srcObject = null;
+            document.getElementById('videoCallOverlay').classList.add('hidden');
             updateCallBtnUI();
         }
 
         function updateCallBtnUI() {
             const btn = document.getElementById('callBtn');
-            if (isCallActive) {
+            const vBtn = document.getElementById('videoCallBtn');
+            if (isCallActive && currentCallMode === 'audio') {
                 btn.classList.add('bg-emerald-600', 'text-white');
                 btn.innerHTML = `<i data-lucide="phone-off" class="w-4 h-4"></i>`;
             } else {
                 btn.classList.remove('bg-emerald-600', 'text-white');
                 btn.innerHTML = `<i data-lucide="phone" class="w-4 h-4"></i>`;
+            }
+            if (isCallActive && currentCallMode === 'video') {
+                vBtn.classList.add('bg-emerald-600', 'text-white');
+                vBtn.innerHTML = `<i data-lucide="video-off" class="w-4 h-4"></i>`;
+            } else {
+                vBtn.classList.remove('bg-emerald-600', 'text-white');
+                vBtn.innerHTML = `<i data-lucide="video" class="w-4 h-4"></i>`;
             }
             lucide.createIcons();
         }
@@ -2440,7 +2604,7 @@
             pRef.set({
                 id: currentUser.id,
                 name: displayName,
-                status: status, // 'lobby' | 'spectating' | 'alone' | 'playing'
+                status: status,
                 roomId: (status === 'lobby' || isBotMode) ? null : currentRoomId,
                 updatedAt: firebase.database.ServerValue.TIMESTAMP
             });
@@ -2519,7 +2683,6 @@
             db.ref(`invites/${currentUser.id}`).on('value', (snap) => {
                 const inv = snap.val();
                 if (!inv || !inv.roomId) return;
-                // Abaikan jika sudah sedang bermain melawan orang lain
                 if (currentPresenceStatus === 'playing') {
                     db.ref(`invites/${currentUser.id}`).remove();
                     return;
